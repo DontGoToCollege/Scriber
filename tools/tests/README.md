@@ -12,4 +12,4 @@
 - `testpc-hands.ps1 -Exe <Scriber exe> -Part <parts>`: hands-on checks (tabs, comments, find, export, print, text,
   sidebar, focus) with real mouse and keyboard; borrows a test PC itself, the header lists parts that fit one borrow.
   It uses `testpc-hands-setup.ps1`, and `testpc-filetype.ps1` for `-Part filetype` (opening `.scriber` files by
-  double-click). Run against 4.0.0 on 2026-12-25.
+  double-click). Run against 4.0.0 on 2026-12-25; `-Part filetype` against the 4.1.0 build the same day.

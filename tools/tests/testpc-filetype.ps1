@@ -21,8 +21,10 @@ Start-Sleep 2
 $cmd = Reg
 Check ($cmd -like '*C:\Test\a\Scriber.exe*"%1"*') "registered for this user: $cmd"
 # two tabs, then close
-K 'Ctrl+O'; Start-Sleep 2; T 'C:\Test\a\u.scriber'; K 'Enter'; Start-Sleep 2
-Check ((Tabs).Count -eq 2) "two tabs before closing: $((Tabs) -join ', ')"
+K 'Ctrl+O'; Start-Sleep 2; T 'C:\Test\a\u.scriber'; K 'Enter'
+# wait for the second tab, and judge what was read once
+$until = (Get-Date).AddSeconds(15); do { Start-Sleep 1; $open = @(Tabs) } while ($open.Count -lt 2 -and (Get-Date) -lt $until)
+Check ($open.Count -eq 2) "two tabs before closing: $($open -join ', ')"
 K 'Alt+F4'; Start-Sleep 3
 Check ((Titles) -eq 0) 'Scriber is closed'
 Invoke-TestPC { Copy-Item C:\Test\a\m.scriber 'C:\Test\a\clicked.scriber' }

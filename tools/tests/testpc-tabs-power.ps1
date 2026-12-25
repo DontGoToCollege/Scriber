@@ -67,8 +67,15 @@ try {
         while ($true) {
             $l = Letters
             if ($l[0] -ge $wantA -and $l[1] -ge $wantB) { return [int]((Get-Date) - $from).TotalMilliseconds }
-            if (((Get-Date) - $from).TotalSeconds -gt 25) { Fail "typed text not on disk after 25 s: files hold $($l -join '/'), typed $wantA/$wantB"; return -1 }
+            if (((Get-Date) - $from).TotalSeconds -gt 25) { Fail "typed text not on disk after 25 s: files hold $($l -join '/'), typed $wantA/$wantB"; Show-State; return -1 }
         }
+    }
+    # why a save is missing: every file with its time, the app's own log, and the screen
+    function Show-State {
+        Save-TestScreen "$env:TEMP\tabs-power-fail.png"
+        Invoke-TestPC { "now $(Get-Date -Format HH:mm:ss)"
+            Get-ChildItem C:\Test\p -Recurse -File -Exclude *.exe | ForEach-Object { "$($_.LastWriteTime.ToString('HH:mm:ss.fff')) $($_.Length) $($_.Name)" }
+            Get-Content C:\Test\p\Scriber-Data\app.log -Tail 6 -ErrorAction SilentlyContinue } | ForEach-Object { Write-Host "    $_" }
     }
     $vm = Get-TestVM
     foreach ($moment in 'just typed', 'during a tab switch', 'while typing and switching') {
