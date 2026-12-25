@@ -2,6 +2,10 @@
 
 ## 4.1.0 (2026-12-25)
 
+- **Fixed: typed text could be left out of the file.** Characters typed just before switching tabs (Ctrl+Tab), closing
+  a tab (Ctrl+W) or closing Scriber, mostly while it was busy with a long outline, showed on screen or said Saved but
+  were never written. 4.0.0 has this fault.
+
 - **One window**: double-clicking a second `.scriber` file (or starting Scriber with it) opens it as a tab in the window
   that is already open and brings that window forward, instead of opening another window. If that window can't take it
   (stuck, closing or showing a dialog), it opens in a window of its own as before.

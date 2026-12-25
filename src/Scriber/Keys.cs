@@ -39,6 +39,7 @@ public partial class MainWindow
 
     void OnKey(object sender, KeyEventArgs e)
     {
+        RowText.ApplyTyped(); // shortcuts act where the typing ended
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var mods = Keyboard.Modifiers;
         bool ctrl = mods.HasFlag(ModifierKeys.Control), shift = mods.HasFlag(ModifierKeys.Shift), alt = mods.HasFlag(ModifierKeys.Alt);

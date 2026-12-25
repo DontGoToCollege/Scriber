@@ -12,6 +12,18 @@ namespace Scriber;
 /// <summary>A row's text in its text box: runs to inlines and back, character offsets and caret lines.</summary>
 static class RowText
 {
+    // Losing focus makes a box apply everything that waits, typed into any box. This one is on no screen.
+    sealed class Spare : RichTextBox
+    {
+        public void Apply() => OnLostFocus(new RoutedEventArgs(LostFocusEvent));
+    }
+
+    static Spare? _spare;
+
+    /// <summary>WPF puts characters typed into a RichTextBox there only once nothing more urgent waits, so a key that
+    /// came right after them (Ctrl+Tab, Ctrl+W, Alt+F4) is handled first. Call before reading or leaving the outline.</summary>
+    public static void ApplyTyped() => (_spare ??= new Spare()).Apply();
+
     // The text box's own commands that make something a row doesn't store. A list even loses the row's text, since
     // ReadBox only reads paragraphs. By name, because some of them aren't public.
     static readonly HashSet<string> Unstored = new()

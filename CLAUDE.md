@@ -89,6 +89,7 @@ Build and check:
   draws the window to `smoke.png` and `smoke-dark.png` (also the F1 sheet, View and File menus). Run it on a Debug build first.
 - Look at the UI through `smoke.png`, not screenshots: PrintWindow on an off-screen WPF window captures only a blank
   client area (even with software rendering). Never real input (see the global rules).
+- Typed text reaches a RichTextBox late: `RowText.ApplyTyped()` before reading or leaving the outline.
 - WPF gotchas met here: a row's TextDecorations can't be cancelled by a child run, so row underline is set per run;
   the RichTextBox's own scroller eats the mouse wheel (forwarded to the outline); its undo is off (document undo).
 - Copy/paste and drag (Clip.cs): rows go on the clipboard as Scriber.Rows (JSON), HTML lists and tabbed text; Ctrl+V

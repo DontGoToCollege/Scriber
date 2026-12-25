@@ -8,6 +8,6 @@
     { "name": "Saving killed at every stage", "where": "here", "covers": ["*/Model.cs", "*/DocumentFiles.cs", "*/FileSafety.cs", "*/Backups.cs", "*/Settings.cs", "*/Files.cs", "*/Instances.cs", "*/Merge.cs", "*/Tab*"],
       "run": "& tools/tests/kill-save.ps1", "pass": "(?m)^PASS:" },
     { "name": "Power cuts with two tabs open", "where": "testpc", "covers": ["*/Model.cs", "*/DocumentFiles.cs", "*/FileSafety.cs", "*/Backups.cs", "*/Settings.cs", "*/Files.cs", "*/Tab*"],
-      "run": "& ./publish.ps1 -Test; & tools/tests/testpc-tabs-power.ps1", "pass": "TABS POWER: 3 cuts, 0 bad", "minutes": 8 }
+      "run": "& ./publish.ps1 -Test; & tools/tests/testpc-tabs-power.ps1", "pass": "TABS POWER: 3 cuts, 0 bad", "minutes": 12 }
   ]
 }

@@ -91,6 +91,8 @@ sealed partial class SelfTest
         Check(!w._files.SaveTo(b) && told.Count == 1 && !w._files.OpenPath(b) && w._path == a && TextOf(b) == "B two",
             "another tab's file can't be saved over or opened twice");
 
+        CheckTypedThenLeft(a, b);
+
         // another start asks for a file in a background tab: the real message, to a window that is never shown
         new System.Windows.Interop.WindowInteropHelper(w).EnsureHandle();
         Check(other.ShowOther(b), "another start finds the window that has the file");
@@ -183,6 +185,30 @@ sealed partial class SelfTest
         w._smokeAsk = _ => answer;
         w.Tabs.Close();
         w._smokeAsk = null;
+    }
+
+    // typed characters wait in WPF until it has nothing more urgent: a tab key that follows must not leave them behind
+    void CheckTypedThenLeft(string a, string b)
+    {
+        void TypeThroughWpf(string text)
+        {
+            var box = w._views[w._doc.Blocks[0].Id].Box;
+            box.CaretPosition = box.Document.ContentStart;
+            box.RaiseEvent(new TextCompositionEventArgs(Keyboard.PrimaryDevice, new TextComposition(InputManager.Current, box, text))
+                { RoutedEvent = TextCompositionManager.TextInputEvent });
+        }
+        TypeThroughWpf("x ");
+        w.Tabs.Step(1); // Ctrl+Tab
+        Pump();
+        Check(TextOf(a) == "x A two" && TextOf(b) == "B two" && !w._dirty, "text typed just before Ctrl+Tab is saved to its own file");
+        TypeThroughWpf("y ");
+        w.Tabs.Close(); // Ctrl+W
+        Pump();
+        Check(TextOf(b) == "y B two" && TextOf(a) == "x A two", "and text typed just before Ctrl+W");
+        Retype("A two");
+        w.Tabs.Open(b);
+        Retype("B two");
+        w.Tabs.Switch(0);
     }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")]

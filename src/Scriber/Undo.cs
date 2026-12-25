@@ -24,6 +24,7 @@ public partial class MainWindow
     /// <summary>Whatever changed since the last step (typing, or a change between Mark and Commit) becomes a step.</summary>
     internal void CommitTyping()
     {
+        if (!_loading) RowText.ApplyTyped(); // first: what was typed belongs to this outline
         if (_inStep) return;
         var now = Core();
         var step = Step.Between(_committed, now);

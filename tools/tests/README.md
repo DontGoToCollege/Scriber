@@ -8,6 +8,8 @@
 - `testpc-input.ps1`: keys, clicks, drags and saved-outline reads for hands-on checks on the test PC (`C:\TestPC`).
 - `testpc-safety.ps1`: power cut during saves, full drive and file read-back checks on the test PC (after `testpc-input.ps1`).
 - `testpc-tabs-power.ps1`: power cut at three moments with two tabs open (borrows a test PC itself; after `publish.ps1 -Test`).
+- `testpc-recorder.ps1`: runs inside the test PC for `testpc-tabs-power.ps1 -Record`: keys as they arrive, what the
+  screen shows and when each file is written, on one timeline, to tell late keys from a missed save.
 - `testpc-ui.ps1`: finds things on the test PC's screen by name (after `testpc-input.ps1`).
 - `testpc-hands.ps1 -Exe <Scriber exe> -Part <parts>`: hands-on checks (tabs, comments, find, export, print, text,
   sidebar, focus) with real mouse and keyboard; borrows a test PC itself, the header lists parts that fit one borrow.
