@@ -4,7 +4,8 @@ Remove a line once it has shipped; delete this file when the list is empty.
 
 ## Where it stands (2026-12-24)
 
-- 3.2.0 and 3.3.0 are released. 3.4.0 (lane E, UI overhaul, pieces 25-29) is built; release it next.
+- 3.2.0, 3.3.0 and 3.4.0 (UI overhaul, pieces 25-29) are released.
+- Minor: right-clicking in the name box with a half-typed name collapses it (`Review.cs:91-93`).
 - **Not yet tried** (`--test` greys out registration and never takes focus): `.scriber` register/double-click/remove,
   a second start coming forward. Ask the owner to try them.
 - Keep each test PC borrow short: only what needs it (the owner).
