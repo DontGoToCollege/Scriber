@@ -16,6 +16,8 @@ single program: no installer, just run it.
   handle (drag sideways to set the level), and selected several at a time.
 - **Format**: bold, italic, underline, font, size and text color, for the selected text or for whole rows. Rows can be
   tinted by level (Rainbow or Neon, with adjustable strength), and row numbers can be shown.
+- **View**: dark mode, zoom (`Ctrl`+mouse wheel, `Ctrl+0` for 100%) and compact spacing, remembered on your PC. Dark
+  mode changes only what you see: text colors are saved, copied and printed as they are.
 - **Copy and paste rows** to and from other programs. Rows you copy (`Ctrl+C`, or `Ctrl+X` to cut) paste into Word,
   Outlook, Google Docs or a web editor as real bulleted and numbered lists with their formatting, into Notepad or a chat
   as text with one Tab per level, and into Scriber (this outline or another) with nothing lost. Lists pasted in from
@@ -25,7 +27,7 @@ single program: no installer, just run it.
 - **Drag** rows by their `⋮` handle out to Word or another program, and drag text in from other programs.
 - **Review**: double-click a row (or press ▣) to comment on it. Open the Review panel with `Esc` to see every thread,
   reply, resolve or reopen, edit, and look at a comment's history. Filter by open or resolved and sort by row or date.
-  Your name is kept on your PC, not in the outline.
+  Drag the panel's edge to resize it. Your name is asked once and kept on your PC, not in the outline.
 - **Find** with `Ctrl+F`.
 - **Undo and redo** with `Ctrl+Z` and `Ctrl+Y`. The caret goes to what changed; folding is left as it is.
 
@@ -33,8 +35,8 @@ single program: no installer, just run it.
 
 Each outline is a `.scriber` file, like a Word document: `Ctrl+N` new, `Ctrl+O` open, `Ctrl+S` save,
 `Ctrl+Shift+S` save as, and **File > Open recent**. Once an outline is a file, every change is saved into it by
-itself. A new outline that hasn't been saved yet is kept as a draft in `Scriber-Data\Unsaved` beside the exe, and comes
-back the next time you start Scriber. Opening another outline never throws away the one on screen without asking.
+itself. A new outline that hasn't been saved yet is kept as a draft in `Scriber-Data\Unsaved` beside the exe, comes
+back the next time you start Scriber, and has a **Save as file** button. Opening another outline never throws away the one on screen without asking.
 
 - **Autosave** runs when you pause, and every few seconds if you don't.
 - **Never overwritten silently**: if the file changed on disk since Scriber opened or saved it (cloud sync, another
@@ -44,8 +46,9 @@ back the next time you start Scriber. Opening another outline never throws away 
   `Scriber-Data\Backups` beside the exe.
   **File > Restore a version** puts one back into the open outline (`Ctrl+Z` takes that back). The newest 25 are kept
   for each outline, at most 300 (200 MB) in all.
-- **One window per outline**: opening one that is already open shows its window. Starting Scriber again with no file
-  does the same; open a different `.scriber` file from Windows to get a second window.
+- **One window per outline**: opening one that is already open doesn't open it a second time (Scriber tries to bring
+  its window forward). Starting Scriber again with no file does the same; open a different `.scriber` file from Windows
+  to get a second window.
 - A file opened from a **temporary folder** (an email attachment, or inside a zip) opens as an unsaved outline and asks
   to be saved somewhere safe.
 - **Double-click to open** is off until you choose **File > Open .scriber files with Scriber**. It is for your Windows
@@ -60,6 +63,8 @@ back the next time you start Scriber. Opening another outline never throws away 
   **File > Print or save as PDF** prints it (pick "Microsoft Print to PDF" for a PDF).
 
 ### Shortcuts
+
+Press `F1` in Scriber for this list.
 
 | Keys | What it does |
 |---|---|
@@ -85,6 +90,7 @@ back the next time you start Scriber. Opening another outline never throws away 
 | `Delete` (on an empty row or several rows) | Remove the rows and everything under them |
 | `Backspace` (on an empty row or several rows) | Remove the rows but keep what is under them |
 | `Esc` | Close Find or drop a selection of rows, otherwise show or hide Review (anything typed in a comment box stays there) |
+| `Ctrl`+mouse wheel, `Ctrl` `+` / `-`, `Ctrl+0` | Zoom in or out, back to 100% |
 
 ## Coming from version 2 (Outline Review Notepad)
 
@@ -109,7 +115,7 @@ document files. Every version is on the [releases page](https://github.com/DontG
 Needs the .NET 8 SDK. The version is set only in `src\Scriber\Scriber.csproj`. The script refuses to rebuild a version
 that is already in `Versions\Archive`, and only keeps a build that passes its own self-check: `Scriber.exe --smoke`
 makes an outline, edits, comments, saves, reopens, merges a reviewer's copy, imports a 2.x file, pastes and exports,
-then writes `PASS` or `FAIL` to `Scriber-Data\smoke.txt` and a picture of the window to `smoke.png`.
+then writes `PASS` or `FAIL` to `Scriber-Data\smoke.txt` and pictures of the window to `smoke.png` and `smoke-dark.png`.
 
 - `src\Scriber\Model.cs`: the document and its file format, import and merge. `OutlineTree.cs`: rows and their levels.
   `Html.cs` reads old rows and pasted HTML (only reads it; nothing is shown as HTML). `History.cs`: what undo keeps.
@@ -120,7 +126,8 @@ then writes `PASS` or `FAIL` to `Scriber-Data\smoke.txt` and a picture of the wi
   double-click to open.
 - `Review.cs` the review panel; `Find.cs` find; `Format.cs` text formatting; `Export.cs` text and print; `RowText.cs`,
   `RowView.cs` and `RowClipboard.cs` a row's text, look and clipboard data; `RowJoin.cs` joining rows;
-  `CaretMover.cs` arrow keys across rows; `UndoNote.cs` the note with Undo; `OnScreen.cs` work done only for rows in view; `Smoke*.cs` the self-check.
+  `CaretMover.cs` arrow keys across rows; `Theme.cs` and `Styles.xaml` light and dark; `ViewOptions.cs` the View menu,
+  zoom and spacing; `CheatSheet.cs` the `F1` list; `UndoNote.cs` the note with Undo; `OnScreen.cs` work done only for rows in view; `Smoke*.cs` the self-check.
 - `tools\tests\start-check.ps1`: checks that a built exe opens its window. `kill-save.ps1`: kills a save halfway, over
   and over, and checks the file still opens.
 - `tools\make-icon.ps1`: redraws `src\Scriber\app.ico`.

@@ -9,6 +9,10 @@ Code map (`src\Scriber`, each file's `/// <summary>` says more):
   text box and back), `RowView.cs`, `WindowFrame.cs`, `Settings.cs`, `PortablePaths.cs`,
   `Backups.cs` (dated copies), `Instances.cs` (one window per outline), `FileType.cs` (opt-in double-click),
   `ConflictDialog.cs` (its own small window: the file changed on disk).
+- Look: `Theme.cs` (colors of both themes, and `Ink`/`DocumentColor` for the document's own colors), `Styles.xaml`
+  (every control's look), `ViewOptions.cs` (dark, zoom, compact: this PC's settings), `CheatSheet.cs` (F1).
+  **A text box's brush for a document color comes from `Theme.Ink` and is read back with `Theme.DocumentColor`**, so a
+  dark-mode shade never reaches a file, the clipboard or print. New colors are `Theme` keys, not hex in code.
 - Classes of their own, given the window: `Review.cs` (`ReviewPanel`), `Finder` in `Find.cs`, `Formatting` in `Format.cs`,
   `RowJoin.cs` (Backspace/Delete at a row's edge), `CaretMover.cs` (arrows across rows), `UndoNote.cs` (the note with Undo), `OnScreen.cs` (full text boxes
   only for rows in view: loops over `_views` use `MadeBox`, since `Box` makes one), `DocumentFiles.cs` (open, save,
@@ -77,7 +81,7 @@ Build and check:
   (`--smoke --test` too), or house-rules blocks the command.
 - `--smoke` drives the real code without showing the window: rows, formatting, undo, comments, save, reopen, merge,
   2.x HTML import, paste parsing (plain, web, Word), export, find. It writes PASS/FAIL to `Scriber-Data\smoke.txt` and
-  draws the window to `smoke.png`. Run it on a Debug build first.
+  draws the window to `smoke.png` and `smoke-dark.png` (also the F1 sheet, View and File menus). Run it on a Debug build first.
 - Look at the UI through `smoke.png`, not screenshots: PrintWindow on an off-screen WPF window captures only a blank
   client area (even with software rendering). Never real input (see the global rules).
 - WPF gotchas met here: a row's TextDecorations can't be cancelled by a child run, so row underline is set per run;

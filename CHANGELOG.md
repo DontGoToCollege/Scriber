@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.4.0 (2026-12-24)
+
+A new look.
+
+- **Dark mode** (View menu). It changes only what you see: your text colors are saved, copied and printed as before,
+  and dark text is shown light so it stays readable.
+- **New toolbar** with clear icons. The view settings (row numbers, colored rows) moved to a **View** menu, and the
+  Save button is gone: outlines that are files save themselves, a new one offers **Save as file**, and `Ctrl+S` works
+  as before.
+- **`F1`** (or **?**) lists the keyboard and mouse shortcuts, in place of the two lines at the bottom.
+- **Zoom** with `Ctrl`+mouse wheel (`Ctrl+0` for 100%), a **compact spacing** option, lines that show which rows are
+  under which, softer level colors and a narrower margin.
+- **Review**: drag its edge to resize it, threads are open without clicking, and your name is asked once (**Change**
+  to edit it).
+- Opening an outline that a stuck copy of Scriber still holds now says so, instead of showing a blank outline. The
+  temporary-folder warning comes up after the outline is on screen.
+- Not yet tried with a real mouse and keyboard: resizing the Review panel, `Ctrl`+wheel zoom, the View menu's slider.
+
 ## 3.3.0 (2026-12-24)
 
 Protects your files.
