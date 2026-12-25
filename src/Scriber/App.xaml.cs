@@ -35,8 +35,11 @@ public partial class App : Application
             : new Instances(Instances.PrefixFor(AppInfo.Name, test, PortablePaths.ExeDir)) { Quiet = test };
         if (!smoke)
         {
-            // one window per outline: a file that's already open, or a second start with no file, shows that window
-            if (file != null && !instances.Claim(file) && instances.ShowOther(file) || !instances.Join(newWindow: file != null))
+            // one window: a file goes to the tab that already has it, or else to a new tab in the window used last (its
+            // own window only when that one can't take it); a second start with no file shows the window that is open
+            if (file != null && (instances.ShowOther(file) || instances.HandOver(file)
+                    || !instances.Claim(file) && instances.ShowOther(file)) // taken meanwhile
+                || !instances.Join(newWindow: file != null))
             {
                 Shutdown();
                 return;

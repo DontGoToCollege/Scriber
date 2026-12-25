@@ -1,5 +1,6 @@
 # Run through testpc-hands.ps1 -Part filetype (test PC only, Scriber without --test): register .scriber from the app,
-# double-click a file with Scriber closed (saved tabs from before), a second start comes to the front, unregister.
+# double-click a file with Scriber closed (saved tabs from before), a second start comes to the front, another file opens
+# in a tab of the same window, unregister.
 function Titles { Invoke-TestPC { @(Get-Process Scriber -ErrorAction SilentlyContinue).Count } }
 function Tabs { @(UI | Where-Object { $_.Type -eq 'Button' -and $_.Name -like 'Close *' } | ForEach-Object { $_.Name -replace '^Close ' }) }
 function Menu([string]$Item) { $null = Tap 'File' 'Button'; Start-Sleep -Milliseconds 400; Tap $Item 'MenuItem' }
@@ -38,10 +39,10 @@ K 'Alt+Tab'; Start-Sleep 2
 Check ((Front) -like 'explorer:*') "Explorer is in front: $(Front)"
 Open-Item 'Scriber', 'Scriber.exe'
 Check ((Front) -like 'Scriber:*' -and (Titles) -eq 1 -and (Tabs).Count -eq 3) "a second start brings Scriber to the front, no second window: $(Front), $(Titles) process"
-# double-clicking another file while it runs: a second window (README), the first keeps its tabs
+# double-clicking another file while it runs: a new tab in the same window, which comes to the front
 K 'Alt+Tab'; Start-Sleep 2
 Open-Item 'm.scriber', 'm'
-Check ((Front) -like 'Scriber: m - Scriber' -and (Tabs).Count -eq 3 -and (Titles) -eq 2) "double-click while running opens a second window in front: $(Front), $(Titles) processes, $((Tabs) -join ', ')"
+Check ((Front) -like 'Scriber: m - Scriber' -and (Tabs).Count -eq 4 -and (Titles) -eq 1) "double-click while running opens a tab in the open window, in front: $(Front), $(Titles) process, $((Tabs) -join ', ')"
 Check ([bool](Menu 'Stop opening .scriber files with Scriber')) 'the menu offers to stop'
 Start-Sleep 2
 Check (-not (Reg)) 'the registration is removed'

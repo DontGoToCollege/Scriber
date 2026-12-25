@@ -96,6 +96,7 @@ sealed partial class SelfTest
         Check(other.ShowOther(b), "another start finds the window that has the file");
         Pump();
         Check(w._path == b && w.Tabs.Count == 2, "and its tab comes up");
+        CheckHandOver(dir);
 
         // unsaved tabs
         w.Tabs.New();
@@ -182,6 +183,58 @@ sealed partial class SelfTest
         w._smokeAsk = _ => answer;
         w.Tabs.Close();
         w._smokeAsk = null;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool EnableWindow(IntPtr window, bool enable);
+
+    // a start with a file hands it to the window used last: the real message, to windows that are never shown
+    void CheckHandOver(string dir)
+    {
+        string c = Path.Combine(dir, "handed.scriber"), prefix = w._instances.Prefix + "-hand";
+        DocFile.Save(DocOf("C one"), c);
+        Instances Copy() => new(prefix) { Patience = TimeSpan.FromMilliseconds(200), Quiet = true };
+        using (var alone = Copy())
+        using (var late = Copy())
+        {
+            Check(!alone.HandOver(c) && alone.Join(true) && alone.First, "with no window running a start opens its own");
+            Check(!late.HandOver(c), "and one that shows no window is not waited for forever");
+        }
+
+        var window = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        using var start = new Instances(w._instances.Prefix) { Patience = TimeSpan.Zero, Quiet = true };
+        w._instances.Join(true);
+        int count = w.Tabs.Count;
+        EnableWindow(window, false); // as under a dialog
+        bool took = start.HandOver(c);
+        EnableWindow(window, true);
+        Pump();
+        Check(!took && w.Tabs.Count == count, "a window on a dialog does not take a file");
+        Check(!start.HandOver(Path.Combine(dir, "not there.scriber")) && w.Tabs.Arriving == 0, "nor one that is not there");
+        Check(start.HandOver(c) && w.Tabs.Arriving == 1, "another start hands its file to the open window");
+        Pump();
+        Check(w.Tabs.Arriving == 0 && w.Tabs.Count == count + 1 && w._path == c, "which opens it in a new tab");
+
+        // a second window: whichever was used last gets the file
+        using var second = new System.Windows.Interop.HwndSource(new System.Windows.Interop.HwndSourceParameters());
+        using var other = new Instances(w._instances.Prefix) { Quiet = true };
+        var got = new List<string?>();
+        second.AddHook((IntPtr _, int msg, IntPtr wParam, IntPtr lParam, ref bool handled) =>
+        {
+            if (msg != Instances.OpenMessage) return IntPtr.Zero;
+            got.Add(Instances.Sent(wParam, lParam));
+            handled = true;
+            return 1;
+        });
+        Thread.Sleep(50); // the clock that says which was used last moves in steps
+        other.Join(true);
+        other.SetWindow(second.Handle);
+        Check(start.HandOver(c) && got.SequenceEqual(new[] { c }) && w.Tabs.Arriving == 0, "a newer window gets the next file");
+        Thread.Sleep(50);
+        w._instances.Used();
+        Check(start.HandOver(c) && got.Count == 1, "until the first is used again");
+        Pump();
+        w.Tabs.Close();
     }
 
     /// <summary>Lets posted messages and queued work run.</summary>

@@ -7,7 +7,7 @@ Code map (`src\Scriber`, each file's `/// <summary>` says more):
 - No window: `Model.cs` (document, file format, import, merge), `OutlineTree.cs` (rows and levels, planning indent
   and moves, plain logic), `History.cs` (what undo keeps: only what each step changed), `Html.cs` (reads old rows and pasted HTML), `RowClipboard.cs`, `Export.cs` (text and print), `RowText.cs` (runs to
   text box and back), `RowView.cs`, `WindowFrame.cs`, `Settings.cs`, `PortablePaths.cs`,
-  `Backups.cs` (dated copies), `Instances.cs` (one window per outline), `FileType.cs` (opt-in double-click),
+  `Backups.cs` (dated copies), `Instances.cs` (one window, a start hands it its file), `FileType.cs` (opt-in double-click),
   `ConflictDialog.cs` (its own small window: the file changed on disk).
 - Look: `Theme.cs` (colors of both themes, and `Ink`/`DocumentColor` for the document's own colors), `Styles.xaml`
   (every control's look), `ViewOptions.cs` (dark, zoom, compact: this PC's settings), `CheatSheet.cs` (F1).

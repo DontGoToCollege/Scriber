@@ -70,7 +70,7 @@ public partial class MainWindow
     void OnClosing(object? sender, CancelEventArgs e)
     {
         if (_smoke) return;
-        if (!Tabs.SaveAll())
+        if (!Tabs.SaveAll() || Tabs.Arriving > 0) // a file another start handed over keeps the window open
         {
             e.Cancel = true;
             return;

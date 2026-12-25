@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.1.0 (2026-12-25)
+
+- **One window**: double-clicking a second `.scriber` file (or starting Scriber with it) opens it as a tab in the window
+  that is already open and brings that window forward, instead of opening another window. If that window can't take it
+  (stuck, closing or showing a dialog), it opens in a window of its own as before.
+
 ## 4.0.0 (2026-12-25)
 
 Tabs, suggested changes, rich text and more ways in and out.

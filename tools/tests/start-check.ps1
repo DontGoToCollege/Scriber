@@ -1,7 +1,8 @@
 # Proves a built Scriber opens its real window and closes again: start-check.ps1 -Exe <built exe>
 # Runs a throwaway copy (its own empty Scriber-Data) on a hidden desktop, so it can't take focus or touch yours.
-# -SecondStart also checks one window per outline with real processes: a second start, a different file, the same file again,
-# and two tabs from last time, of which a second start brings up the one behind.
+# -SecondStart also checks one window with real processes: a file in a tab behind comes up, a different file opens in a new
+# tab, a hung window leaves the file to a window of its own, of two windows the right one gets the file, and two files
+# started at once share one window.
 # The copy is only ever started in test mode; -Mode lets the command that runs this say so.
 param([Parameter(Mandatory)][string]$Exe, [ValidateSet('--test')][string]$Mode = '--test', [switch]$SecondStart)
 $ErrorActionPreference = 'Stop'
@@ -43,6 +44,9 @@ public static class StartCheck {
     t.Start(); t.Join();
     return found;
   }
+  [DllImport("ntdll.dll")] static extern int NtSuspendProcess(IntPtr process);
+  [DllImport("ntdll.dll")] static extern int NtResumeProcess(IntPtr process);
+  public static void Freeze(IntPtr process, bool on) { if (on) NtSuspendProcess(process); else NtResumeProcess(process); }
   public static void Done() { CloseDesktop(desk); }
 }
 '@
@@ -50,7 +54,8 @@ $Exe = (Resolve-Path $Exe).Path
 $dir = Join-Path ([IO.Path]::GetTempPath()) "scriber-start-$PID"
 $app = $null
 $others = @()
-$file = $null
+$files = @()
+$both = @()
 $tabs = @()
 try {
     New-Item -ItemType Directory $dir | Out-Null
@@ -71,44 +76,77 @@ try {
     }
     if ($SecondStart) {
         function Start-Copy($with) { $p = Get-Process -Id ([StartCheck]::Start($copy, $Mode, $with)); $null = $p.Handle; $script:others += $p; $p }
-        function Wait-Title($want, $why) {
+        function Wait-Title($want, $why, $p = $app) {
             $until = (Get-Date).AddSeconds(40)
-            while ([StartCheck]::Window($app.Id, $false) -ne "$want - Scriber") {
-                if ($app.HasExited -or (Get-Date) -gt $until) { throw "$why (the window says '$([StartCheck]::Window($app.Id, $false))')" }
+            while ([StartCheck]::Window($p.Id, $false) -ne "$want - Scriber") {
+                if ($p.HasExited -or (Get-Date) -gt $until) { throw "$why (the window says '$([StartCheck]::Window($p.Id, $false))')" }
                 Start-Sleep -Milliseconds 100
             }
         }
+        # beside the built exe: a file under the temp folder would bring up Scriber's own warning instead
+        function New-Outline($letter) {
+            $path = Join-Path (Split-Path $Exe) "start-$letter-$PID.scriber"
+            Set-Content $path '{"blocks":[{}]}'
+            $script:files += $path
+            $path
+        }
+        function Send-File($path, $why) { if (-not (Start-Copy "`"$path`"").WaitForExit(20000)) { throw $why } }
         Wait-Title "tab-a-$PID" "the tabs of last time did not open"
-        if (-not (Start-Copy "`"$($tabs[1])`"").WaitForExit(20000)) { throw "a file in a background tab got a second window" }
+        Send-File $tabs[1] "a file in a background tab got a second window"
         Wait-Title "tab-b-$PID" "the background tab did not come up"
         "PASS tabs restored, and a second start brings its tab up"
         if (-not (Start-Copy '').WaitForExit(20000)) { throw "a second start opened its own window" }
-        # beside the built exe: a file under the temp folder would bring up Scriber's own warning instead
-        $name = "start-check-$PID"
-        $file = Join-Path (Split-Path $Exe) "$name.scriber"
-        Set-Content $file '{"blocks":[{}]}'
-        $two = Start-Copy "`"$file`""
+        $c = New-Outline 'c'
+        Send-File $c "a different file got its own window"
+        Wait-Title "start-c-$PID" "the file did not open in the running window"
+        Send-File $c "the same file was opened twice"
+        "PASS a different file opens in the running window"
+        # hung: the file still opens, in a window of its own, and the first one leaves it alone when it wakes up
+        $d = New-Outline 'd'
+        [StartCheck]::Freeze($app.Handle, $true)
+        $two = Start-Copy "`"$d`""
+        Wait-Title "start-d-$PID" "a hung window swallowed the file" $two
+        [StartCheck]::Freeze($app.Handle, $false)
+        Start-Sleep -Seconds 2
+        Wait-Title "start-c-$PID" "the woken window took the file too"
+        "PASS a hung window leaves the file to its own window"
+        Send-File $d "the same file was opened twice"
+        Send-File $tabs[0] "the window holding the file did not get it"
+        Wait-Title "tab-a-$PID" "the window holding the file did not show it"
+        Send-File (New-Outline 'e') "a third window appeared"
+        Wait-Title "start-e-$PID" "the newer window did not get the file" $two
+        "PASS of two windows the holder wins, else the one used last"
+        foreach ($p in $two, $app) {
+            $null = [StartCheck]::Window($p.Id, $true)
+            if (-not $p.WaitForExit(20000)) { throw "a window did not close" }
+        }
+        # two files at once with nothing running (Explorer, two files selected): one window for both
+        $both = (New-Outline 'f'), (New-Outline 'g')
+        $pair = $both | ForEach-Object { Start-Copy "`"$_`"" }
         $until = (Get-Date).AddSeconds(40)
-        while ([StartCheck]::Window($two.Id, $false) -ne "$name - Scriber") {
-            if ($two.HasExited -or (Get-Date) -gt $until) { throw "a different file did not get its own window" }
+        while (@($pair | Where-Object { -not $_.HasExited }).Count -ne 1) {
+            if ((Get-Date) -gt $until) { throw "two files started at once did not end up in one window" }
             Start-Sleep -Milliseconds 100
         }
-        if (-not (Start-Copy "`"$file`"").WaitForExit(20000)) { throw "the same file was opened twice" }
-        if ($app.HasExited -or $two.HasExited) { throw "a window went away" }
-        $null = [StartCheck]::Window($two.Id, $true)
-        if (-not $two.WaitForExit(20000)) { throw "the second window did not close" }
-        "PASS one window per outline"
+        $app = $pair | Where-Object { -not $_.HasExited }
+        Start-Sleep -Seconds 2
+        if (-not ($title = [StartCheck]::Window($app.Id, $false))) { throw "the window for two files went away" }
     }
     $null = [StartCheck]::Window($app.Id, $true)
     if (-not $app.WaitForExit(20000)) { throw "the window did not close" }
     if ($app.ExitCode -ne 0) { throw "it exited with code $($app.ExitCode)" }
+    if ($SecondStart) {
+        $kept = (Get-Content (Join-Path $dir 'Scriber-Data\settings.json') -Raw | ConvertFrom-Json).OpenTabs -split '\|'
+        if ($both | Where-Object { $kept -notcontains $_ }) { throw "one of two files started at once was lost: $($kept -join ', ')" }
+        "PASS two files at once share one window"
+    }
     $log = Join-Path $dir 'Scriber-Data\app.log'
     if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'unhandled' -Quiet)) { throw "errors in the log:`n$(Get-Content $log -Raw)" }
     "PASS opened '$title' and closed"
 }
 finally {
     foreach ($p in @($app) + $others) { if ($p -and -not $p.HasExited) { $p.Kill(); $p.WaitForExit() } }
-    if ($file) { Remove-Item $file -ErrorAction SilentlyContinue }
+    if ($files) { Remove-Item $files -ErrorAction SilentlyContinue }
     if ($tabs) { Remove-Item $tabs -ErrorAction SilentlyContinue }
     [StartCheck]::Done()
     for ($i = 0; (Test-Path $dir) -and $i -lt 20; $i++) { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path $dir) { Start-Sleep -Milliseconds 250 } }

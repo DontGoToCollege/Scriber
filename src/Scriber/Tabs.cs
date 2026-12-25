@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace Scriber;
 
@@ -269,11 +270,43 @@ sealed class Tabs
         if (!Untouched) SaveSession();
     }
 
-    /// <summary>Another start asked for a file this window has: its tab comes up. Not while a dialog, menu or drag is
-    /// up, which belong to the outline on screen.</summary>
+    // ---------- other starts ----------
+
+    // a dialog, menu or drag belongs to the outline on screen
+    bool Busy => !w.IsEnabledWindow || Mouse.Captured != null || w._dragOut;
+
+    /// <summary>Files taken from another start and not opened yet: the window does not close on them.</summary>
+    public int Arriving { get; private set; }
+
+    /// <summary>The window's messages from other starts, and being used (see Instances.Used).</summary>
+    public IntPtr Message(int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == 0x0006 /* WM_ACTIVATE */ && ((long)wParam & 0xFFFF) != 0) w._instances.Used();
+        // later, so no tab changes in the middle of whatever sent this
+        if (msg == Instances.GoTo) w.Dispatcher.BeginInvoke(() => Asked(wParam));
+        if (msg != Instances.OpenMessage || Instances.Sent(wParam, lParam) is not { } file) return IntPtr.Zero;
+        handled = true;
+        return Offer(file) ? 1 : 0; // 0: the other start opens it in a window of its own
+    }
+
+    /// <summary>Takes a file another start was given, to open once this window is ready (after its start-up too).</summary>
+    bool Offer(string file)
+    {
+        if (Busy || !System.IO.File.Exists(file)) return false;
+        Arriving++;
+        w.Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, new Action(async () =>
+        {
+            while (Busy) await Task.Delay(200); // a dialog that came up since it was taken
+            Arriving--;
+            Open(file);
+        }));
+        return true;
+    }
+
+    /// <summary>Another start asked for a file this window has: its tab comes up. Not while busy.</summary>
     public void Asked(IntPtr file)
     {
-        if (!w.IsEnabledWindow || Mouse.Captured != null || w._dragOut) return;
+        if (Busy) return;
         for (int i = 0; i < Count; i++)
             if (FileOf(i) is { } path && Instances.Names(file, path))
             {

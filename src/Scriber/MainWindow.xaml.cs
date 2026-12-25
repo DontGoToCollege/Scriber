@@ -118,7 +118,6 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) =>
         {
             WindowFrame.SetTitleBarColors(this);
-            _instances.SetWindow(new WindowInteropHelper(this).Handle);
             // The shortcuts lean on Alt (Alt+click, Alt+arrows). Letting go of Alt on its own would put Windows in
             // "menu mode", which swallows the next key press. Alt+Space still works.
             HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(
@@ -126,10 +125,9 @@ public partial class MainWindow : Window
                 {
                     if (msg == 0x0112 /* WM_SYSCOMMAND */ && (wParam.ToInt64() & 0xFFF0) == 0xF100 /* SC_KEYMENU */ && lParam == IntPtr.Zero)
                         handled = true;
-                    // later, so no tab changes in the middle of whatever sent this
-                    if (msg == Instances.GoTo) Dispatcher.BeginInvoke(() => Tabs.Asked(wParam));
-                    return IntPtr.Zero;
+                    return Tabs.Message(msg, wParam, lParam, ref handled);
                 });
+            _instances.SetWindow(new WindowInteropHelper(this).Handle); // only now can others reach it
         };
         WireToolbar();
         Rich.WireToolbar();

@@ -57,9 +57,10 @@ outline, and never writes over them, by saving or exporting.
   `Scriber-Data\Backups` beside the exe.
   **File > Restore a version** puts one back into the open outline (`Ctrl+Z` takes that back). The newest 25 are kept
   for each outline, at most 300 (200 MB) in all.
-- **One window per outline**: opening one that is already open doesn't open it a second time (its tab comes up, or
-  Scriber tries to bring its window forward). Starting Scriber again with no file does the same; open a different
-  `.scriber` file from Windows to get a second window.
+- **One window**: opening a file from Windows while Scriber is running puts it in a new tab of that window, which comes
+  forward. A file that is already open is never opened a second time (its tab comes up). Starting Scriber again with no
+  file brings the window forward. Only when the window can't take the file (it is stuck, closing or showing a dialog)
+  does the file open in a window of its own.
 - A file opened from a **temporary folder** (an email attachment, or inside a zip) opens as an unsaved outline and asks
   to be saved somewhere safe.
 - **Double-click to open** is off until you choose **File > Open .scriber files with Scriber**. It is for your Windows
@@ -150,7 +151,7 @@ then writes `PASS` or `FAIL` to `Scriber-Data\smoke.txt` and pictures of the win
 - `MainWindow.xaml` and its parts: `Rows.cs`, `Render.cs`, `Selection.cs`, `Mouse.cs`, `Keys.cs`, `Clip.cs`, `Undo.cs`,
   `Files.cs`, `Merge.cs`, `Toolbar.cs`, `ExportDialogs.cs` (their first lines say what each does).
 - Files: `DocumentFiles.cs` open, save and drafts; `FileSafety.cs` changes on disk, restore and temporary folders;
-  `Backups.cs` dated copies; `ConflictDialog.cs` the question; `Instances.cs` one window per outline; `FileType.cs`
+  `Backups.cs` dated copies; `ConflictDialog.cs` the question; `Instances.cs` one window, and one writer per outline; `FileType.cs`
   double-click to open.
 - `Review.cs` the review panel; `Find.cs` find; `Format.cs` text formatting; `Export.cs` text and print; `RowText.cs`,
   `RowView.cs` and `RowClipboard.cs` a row's text, look and clipboard data; `RowJoin.cs` joining rows;
