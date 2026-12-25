@@ -92,10 +92,12 @@ that is already in `Versions\Archive`, and only keeps a build that passes its ow
 makes an outline, edits, comments, saves, reopens, merges a reviewer's copy, imports a 2.x file, pastes and exports,
 then writes `PASS` or `FAIL` to `Scriber-Data\smoke.txt` and a picture of the window to `smoke.png`.
 
-- `src\Scriber\Model.cs`: the document and its file format, import and merge. `Html.cs` reads old rows and pasted
-  HTML (only reads it; nothing is shown as HTML).
-- `MainWindow.*`: files, undo, toolbar and keys; `Outline.cs` the rows; `Review.cs` the review panel; `Export.cs`
-  text and print; `Smoke.cs` the self-check.
+- `src\Scriber\Model.cs`: the document and its file format, import and merge. `OutlineTree.cs`: rows and their levels.
+  `Html.cs` reads old rows and pasted HTML (only reads it; nothing is shown as HTML).
+- `MainWindow.xaml` and its parts: `Rows.cs`, `Render.cs`, `Selection.cs`, `Mouse.cs`, `Keys.cs`, `Clip.cs`, `Undo.cs`,
+  `Files.cs`, `Merge.cs`, `Toolbar.cs`, `ExportDialogs.cs` (their first lines say what each does).
+- `Review.cs` the review panel; `Find.cs` find; `Format.cs` text formatting; `Export.cs` text and print; `RowText.cs`,
+  `RowView.cs` and `RowClipboard.cs` a row's text, look and clipboard data; `Smoke*.cs` the self-check.
 - `tools\make-icon.ps1`: redraws `src\Scriber\app.ico`.
 
 ## License

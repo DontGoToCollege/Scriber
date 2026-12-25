@@ -3,8 +3,18 @@
 Outline notepad with review comments (rows, indents, rich text, comments with replies, resolve and edit history).
 Called Outline Review Notepad up to 2.0.0. 1.5.7 was a single HTML file; 2.x was a WPF + WebView2 shell around a web
 page. **3.0.0 is a native WPF rewrite with no HTML anywhere** (decided with the owner on 2026-11-20, built the same day).
-Code map: `Model.cs` (document, file format, import, merge), `Html.cs` (reads old rows and pasted HTML), `MainWindow.*`
-(files, undo, toolbar, keys), `Outline.cs` (rows: one RichTextBox per row), `Review.cs`, `Export.cs`, `Smoke.cs`.
+Code map (`src\Scriber`, each file's `/// <summary>` says more):
+- No window: `Model.cs` (document, file format, import, merge), `OutlineTree.cs` (rows and levels, plain logic),
+  `Html.cs` (reads old rows and pasted HTML), `RowClipboard.cs`, `Export.cs` (text and print), `RowText.cs` (runs to
+  text box and back), `RowView.cs`, `WindowFrame.cs`, `Settings.cs`, `PortablePaths.cs`.
+- Classes of their own, given the window: `Review.cs` (`ReviewPanel`), `Finder` in `Find.cs`, `Formatting` in `Format.cs`.
+- `MainWindow` partials: `MainWindow.xaml.cs` (shared state, start-up), `Rows.cs` (add, split, indent, delete, move),
+  `Render.cs` (drawing rows), `Selection.cs`, `Mouse.cs` (click, drag, drop), `Keys.cs`, `Clip.cs` (copy, paste),
+  `Undo.cs`, `Files.cs` (open, save, drafts), `Merge.cs`, `Toolbar.cs` (and File menu), `ExportDialogs.cs`.
+- Self-check, its own class `SelfTest`: `Smoke.cs`, plus one `Smoke.<Area>.cs` per area (Rows, Keys, Speed, Files, Ui,
+  Review, Find, Text, Nav); add an area's checks there, each starting from its own document. It reaches the window
+  through `w.`, so a member it checks must be `internal`.
+- Keep `MainWindow` under 2000 lines in all (about 1880 now): a new job gets a class of its own.
 
 ## 3.0 design (native rewrite)
 
