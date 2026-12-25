@@ -117,6 +117,12 @@ public partial class MainWindow
             e.Handled = true;
             return;
         }
+        if (alt && !ctrl && key is Key.Up or Key.Down)
+        {
+            MoveAmongSiblings(key == Key.Up ? -1 : 1);
+            e.Handled = true;
+            return;
+        }
         if (alt && key == Key.Enter && row != null)
         {
             AddRow(row.B, Math.Max(0, row.B.Level - 1));

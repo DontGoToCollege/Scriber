@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using static Scriber.MainWindow;
 
@@ -9,6 +10,23 @@ namespace Scriber;
 /// <summary>A row's text in its text box: runs to inlines and back, character offsets and caret lines.</summary>
 static class RowText
 {
+    // The text box's own commands that make something a row doesn't store. A list even loses the row's text, since
+    // ReadBox only reads paragraphs. By name, because some of them aren't public.
+    static readonly HashSet<string> Unstored = new()
+    {
+        "ToggleBullets", "ToggleNumbering", "RemoveListMarkers", "IncreaseIndentation", "DecreaseIndentation",
+        "AlignLeft", "AlignCenter", "AlignRight", "AlignJustify", "ApplySingleSpace", "ApplyOneAndAHalfSpace",
+        "ApplyDoubleSpace", "ToggleSubscript", "ToggleSuperscript",
+    };
+
+    /// <summary>Turns those commands off for a row's text box, shortcuts included.</summary>
+    public static void KeepToStoredFormatting(RichTextBox box) => CommandManager.AddPreviewCanExecuteHandler(box, (_, e) =>
+    {
+        if (e.Command is not RoutedCommand c || !Unstored.Contains(c.Name)) return;
+        e.CanExecute = false;
+        e.Handled = true;
+    });
+
     /// <summary>Fills a row's text box from its runs. The row's look goes on the document so new typing gets it.</summary>
     public static void Load(RowView v)
     {

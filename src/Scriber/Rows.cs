@@ -14,20 +14,31 @@ public partial class MainWindow
     {
         Mark();
         var nb = new Block { Level = level, Type = after.Type };
-        _doc.Blocks.Insert(Index(after.Id) + 1, nb);
+        _doc.Blocks.Insert(OutlineTree.After(_doc.Blocks, Index(after.Id), level), nb);
         Commit();
         RenderRows();
         FocusRow(nb.Id);
     }
 
-    /// <summary>Enter: the text after the caret moves to a new row below.</summary>
+    /// <summary>Enter: the text after the caret moves to a new row below (the first child of an open row, after the
+    /// branch of a folded one). At the start of a row, an empty row goes above instead.</summary>
     internal void SplitRow(RowView v)
     {
         Mark();
         var box = v.Box;
         if (!box.Selection.IsEmpty) box.Selection.Text = "";
         v.B.Runs = ReadBox(v);
-        var (before, after) = TextRun.Split(v.B.Runs, CharOffset(box.Document, box.CaretPosition));
+        int i = Index(v.B.Id), caret = CharOffset(box.Document, box.CaretPosition);
+        if (caret == 0 && v.B.Runs.Count > 0)
+        {
+            // the text stays in its row, so its comments and children stay with it
+            _doc.Blocks.Insert(i, new Block { Level = v.B.Level, Type = v.B.Type, RowStyle = v.B.RowStyle == null ? null : new(v.B.RowStyle) });
+            Commit();
+            RenderRows();
+            FocusRow(v.B.Id, Caret.Start);
+            return;
+        }
+        var (before, after) = TextRun.Split(v.B.Runs, caret);
         v.B.Runs = TextRun.Merge(before);
         LoadBox(v);
         var rest = TextRun.Merge(after);
@@ -36,23 +47,37 @@ public partial class MainWindow
             Level = v.B.Level, Type = v.B.Type, Runs = rest,
             RowStyle = rest.Count > 0 && v.B.RowStyle != null ? new(v.B.RowStyle) : null,
         };
-        _doc.Blocks.Insert(Index(v.B.Id) + 1, nb);
+        int at = i + 1;
+        if (HasKids(i))
+        {
+            if (v.B.Collapsed) at = End(i);
+            else nb.Level++;
+        }
+        _doc.Blocks.Insert(at, nb);
         Commit();
         RenderRows();
         FocusRow(nb.Id, Caret.Start);
     }
 
     /// <summary>Delete (preserveChildren false) removes rows with everything under them; Backspace keeps what is
-    /// under them, one level up.</summary>
-    void RemoveSelected(bool preserveChildren)
+    /// under them, one level up. Comments on removed rows go with them, and a note says so (not for a cut: they are on
+    /// the clipboard with the rows).</summary>
+    internal void RemoveSelected(bool preserveChildren, bool cut = false)
     {
         if (_selected.Count == 0) return;
         Mark();
+        int had = _doc.Comments.Count;
         RemoveCore(preserveChildren, out var target);
         Commit();
         RenderRows();
         FocusRow(target);
+        int lost = had - _doc.Comments.Count;
+        if (lost == 0) return;
+        Review.RenderReview();
+        if (!cut) ShowNote(CommentsGone(lost));
     }
+
+    static string CommentsGone(int n) => n == 1 ? "1 comment deleted with its row" : $"{n} comments deleted with their rows";
 
     /// <summary>Takes the selected rows out (no undo step, no redraw). Returns where the first one was.</summary>
     int RemoveCore(bool preserveChildren, out string target) => OutlineTree.Remove(_doc, _selected, preserveChildren, out target);
@@ -73,18 +98,12 @@ public partial class MainWindow
 
     internal void ChangeIndent(int d)
     {
-        var changes = new List<(Block b, int level)>();
-        foreach (var i in _selected.Select(Index).Where(i => i >= 0).OrderBy(i => i))
-        {
-            var b = _doc.Blocks[i];
-            int max = i > 0 ? _doc.Blocks[i - 1].Level + 1 : 0;
-            int n = Math.Max(0, Math.Min(Math.Min(20, max), b.Level + d));
-            if (n != b.Level) changes.Add((b, n));
-        }
-        if (changes.Count > 0)
+        var levels = OutlineTree.Indent(_doc.Blocks, _selected, d);
+        if (!levels.SequenceEqual(_doc.Blocks.Select(b => b.Level)))
         {
             Mark();
-            foreach (var (b, n) in changes) b.Level = n;
+            for (int i = 0; i < levels.Length; i++) _doc.Blocks[i].Level = levels[i];
+            foreach (var i in SelectedRoots()) OutlineTree.Reveal(_doc.Blocks, i); // indented into a folded row
             Commit();
             RenderRows();
         }
@@ -130,23 +149,32 @@ public partial class MainWindow
         });
     }
 
-    void MoveSelected(int target, bool after)
+    /// <summary>A drop by the handle. <paramref name="sideways"/> is how many levels the drag moved right.</summary>
+    internal void MoveSelected(int target, bool after, int sideways = 0)
     {
-        var roots = SelectedRoots();
-        if (roots.Count == 0) return;
-        if (roots.Any(r => target >= r && target < End(r))) return; // onto itself or its own child: nothing to do
+        var plan = OutlineTree.PlanMove(_doc.Blocks, _selected, target, after, sideways);
+        if (plan == null || plan.SequenceEqual(_doc.Blocks.Select(b => (b, b.Level)))) return;
+        var moved = SelectedRoots().SelectMany(r => _doc.Blocks.GetRange(r, End(r) - r)).ToList();
         Mark();
-        var targetId = _doc.Blocks[target].Id;
-        var moved = roots.SelectMany(r => _doc.Blocks.GetRange(r, End(r) - r)).ToList();
-        var movedSet = moved.ToHashSet();
-        _doc.Blocks.RemoveAll(movedSet.Contains);
-        int ti = Index(targetId);
-        _doc.Blocks.InsertRange(after ? End(ti) : ti, moved);
+        foreach (var (b, level) in plan) b.Level = level;
+        _doc.Blocks = plan.Select(x => x.Row).ToList();
         _selected.Clear();
         foreach (var b in moved) _selected.Add(b.Id);
         _active = moved[0].Id;
+        foreach (var i in SelectedRoots()) OutlineTree.Reveal(_doc.Blocks, i);
         Commit();
         RenderRows();
         Toast("Rows moved");
+    }
+
+    /// <summary>Alt+Up/Down: the row or selection moves up or down among its neighbours, branch and all.</summary>
+    internal void MoveAmongSiblings(int dir)
+    {
+        if (OutlineTree.MoveAmongSiblings(_doc.Blocks, TargetRows().Select(b => b.Id), dir) is not { } order) return;
+        Mark();
+        _doc.Blocks = order;
+        Commit();
+        RenderRows();
+        if (_active != null) FocusRow(_active, Caret.Keep, true);
     }
 }

@@ -28,6 +28,7 @@ public partial class MainWindow
         box.IsUndoEnabled = false; // undo is the document's (structure and comments too)
         box.IsInactiveSelectionHighlightEnabled = true; // drops are the outline's (Clip.cs), not the box's
         box.FocusVisualStyle = null;
+        KeepToStoredFormatting(box);
         box.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
         box.Document = new FlowDocument { PagePadding = new Thickness(0) };
         box.TextChanged += (_, _) =>

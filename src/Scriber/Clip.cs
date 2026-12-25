@@ -57,7 +57,7 @@ public partial class MainWindow
         if (cut)
         {
             if (_selected.Count == 0 && _active != null) _selected.Add(_active);
-            RemoveSelected(false);
+            RemoveSelected(false, cut: true);
         }
         Toast($"{rows.Count} row{S(rows.Count)} {(cut ? "cut" : "copied")}");
     }
@@ -68,10 +68,12 @@ public partial class MainWindow
         if (!RowClipboard.Pasteable(data)) return;
         var rows = TargetRows();
         if (rows.Count == 0) return;
-        int level = rows[0].Level;
+        int level = rows[0].Level, lost = 0;
         InStep(() =>
         {
+            int had = _doc.Comments.Count;
             int first = RemoveCore(false, out _);
+            lost = had - _doc.Comments.Count;
             Block nb;
             if (_doc.Blocks.Count == 1 && _doc.Blocks[0].Runs.Count == 0) nb = _doc.Blocks[0];
             else
@@ -86,6 +88,10 @@ public partial class MainWindow
             RenderRows();
             PasteInto(_views[nb.Id], data, plainOnly);
         });
+        if (lost == 0) return;
+        Review.RenderReview();
+        if (PasteNote.Visibility == Visibility.Visible) PasteNoteText.Text += " \u00B7 " + CommentsGone(lost);
+        else ShowNote(CommentsGone(lost));
     }
 
     /// <summary>Ctrl+D: a copy of the selected rows (and what's under them) right below them.</summary>
@@ -120,10 +126,16 @@ public partial class MainWindow
     void ShowPasteNote(List<Block> rows)
     {
         _pastedIds = rows.Select(b => b.Id).ToList();
+        ShowNote($"{rows.Count} row{S(rows.Count)} pasted",
+            rows.Any(b => b.RowStyle != null || b.Runs.Any(r => !r.SameFormat(new TextRun()))));
+    }
+
+    /// <summary>The note with an Undo button, after a paste or a delete that took comments.</summary>
+    void ShowNote(string text, bool textOnly = false)
+    {
         ToastBorder.Visibility = Visibility.Collapsed;
-        PasteNoteText.Text = $"{rows.Count} row{S(rows.Count)} pasted";
-        PasteTextOnly.Visibility = rows.Any(b => b.RowStyle != null || b.Runs.Any(r => !r.SameFormat(new TextRun())))
-            ? Visibility.Visible : Visibility.Collapsed;
+        PasteNoteText.Text = text;
+        PasteTextOnly.Visibility = textOnly ? Visibility.Visible : Visibility.Collapsed;
         PasteNote.Visibility = Visibility.Visible;
         _noteTimer?.Stop();
         _noteTimer?.Start();

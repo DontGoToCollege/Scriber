@@ -13,8 +13,9 @@ public partial class MainWindow
     bool _dragSelect, _dragMulti;  // click-drag across rows
     int _dragStart;
     List<int>? _dragRoots;         // rows being moved by the handle
-    int _dropIndex = -1;
+    int _dropIndex = -1, _dropSideways;
     bool _dropAfter;
+    double _dragX;                 // where the drag started: moving right or left from there picks the level
 
     void WireOutline()
     {
@@ -136,6 +137,7 @@ public partial class MainWindow
         foreach (var r in _dragRoots)
             for (int j = r; j < End(r); j++) _views[_doc.Blocks[j].Id].Root.Opacity = 0.38;
         _dropIndex = -1;
+        _dragX = e.GetPosition(Rows).X;
         v.Handle.CaptureMouse();
         e.Handled = true;
     }
@@ -160,17 +162,20 @@ public partial class MainWindow
             }
             return;
         }
-        var y = e.GetPosition(Rows).Y;
-        int i = RowIndexAt(y);
+        var at = e.GetPosition(Rows);
+        int i = RowIndexAt(at.Y);
         if (i < 0) return;
-        var root = _views[_doc.Blocks[i].Id].Root;
-        var top = root.TranslatePoint(new Point(), Rows).Y;
         _dropIndex = i;
-        _dropAfter = y >= top + root.ActualHeight / 2;
-        Canvas.SetLeft(DropLine, 48);
-        DropLine.Width = Math.Max(0, Rows.ActualWidth - 48);
-        Canvas.SetTop(DropLine, (_dropAfter ? top + root.ActualHeight : top) - 1.5);
-        DropLine.Visibility = Visibility.Visible;
+        _dropAfter = LowerHalf(i, at.Y);
+        _dropSideways = (int)Math.Round((at.X - _dragX) / 24); // a level is 24 wide
+        var first = _doc.Blocks[_dragRoots[0]];
+        if (OutlineTree.PlanMove(_doc.Blocks, _selected, i, _dropAfter, _dropSideways) is { } plan)
+            ShowDropLine(at.Y, plan.First(x => x.Row == first).Level); // the line starts where the rows would
+        else
+        {
+            DropLine.Visibility = Visibility.Collapsed;
+            _dropIndex = -1;
+        }
     }
 
     void EndRowDrag(bool drop)
@@ -180,7 +185,7 @@ public partial class MainWindow
         Mouse.Capture(null);
         DropLine.Visibility = Visibility.Collapsed;
         foreach (var v in _views.Values) v.Root.Opacity = 1;
-        if (drop && _dropIndex >= 0) MoveSelected(_dropIndex, _dropAfter);
+        if (drop && _dropIndex >= 0) MoveSelected(_dropIndex, _dropAfter, _dropSideways);
         _dropIndex = -1;
     }
 
@@ -220,16 +225,22 @@ public partial class MainWindow
         };
     }
 
-    void ShowDropLine(double y)
+    bool LowerHalf(int i, double y)
+    {
+        var root = _views[_doc.Blocks[i].Id].Root;
+        return y >= root.TranslatePoint(new Point(), Rows).Y + root.ActualHeight / 2;
+    }
+
+    void ShowDropLine(double y, int level = 0)
     {
         int i = RowIndexAt(y);
         if (i < 0) return;
         var root = _views[_doc.Blocks[i].Id].Root;
         var top = root.TranslatePoint(new Point(), Rows).Y;
-        bool after = y >= top + root.ActualHeight / 2;
-        Canvas.SetLeft(DropLine, 48);
-        DropLine.Width = Math.Max(0, Rows.ActualWidth - 48);
-        Canvas.SetTop(DropLine, (after ? top + root.ActualHeight : top) - 1.5);
+        double left = 48 + level * 24;
+        Canvas.SetLeft(DropLine, left);
+        DropLine.Width = Math.Max(0, Rows.ActualWidth - left);
+        Canvas.SetTop(DropLine, (LowerHalf(i, y) ? top + root.ActualHeight : top) - 1.5);
         DropLine.Visibility = Visibility.Visible;
     }
 }
