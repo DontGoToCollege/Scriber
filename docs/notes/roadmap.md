@@ -7,10 +7,13 @@ Remove a line once it has shipped; delete this file when the list is empty.
 - Step 0 is done and **3.2.0 is released**, but its real keyboard and mouse behaviour was never tried.
 - **3.3.0 (lane D) is committed (`d84757e`), reviewed and fixed, not released.** The kill test passed here (120
   kills). Paused during its test PC run so another chat can build three test PCs.
-- **Still to run before releasing 3.3.0** (safety, must pass): power cut during saves, full drive (under the outline
-  and under `Scriber-Data`), locked target, upgrade from 3.2.0. **Once, by real input:** 3.2.0's keys, joins, drag,
-  Esc and 500-row Find; 3.3.0's changed-on-disk dialog, temp-folder warning, Restore a version, `.scriber`
-  register/double-click/remove, a second start coming forward.
+- **Still to run before releasing 3.3.0** (safety, must all pass): power cut during saves (started, nothing read
+  back: redo), full drive (under the outline and under `Scriber-Data`), locked target, upgrade from 3.2.0.
+- **Passed on the test PC with 3.3.0, don't repeat unless that code changes:** the whole 3.2.0 keyboard and mouse
+  list, the changed-on-disk dialog (every choice, X, Esc), the temporary-folder warning, Restore a version and undo.
+- **Can't be tested by an agent** (`--test` greys out registration and never takes focus): `.scriber`
+  register/double-click/remove, a second start coming forward. Ask the owner to try them after the release.
+- Helpers for test PC checks: `tools\tests\testpc-input.ps1`.
 - Keep each test PC borrow short: only what needs it (the owner: this run held up other work).
 - Then step 2 (UI overhaul). Add there: opening a file held by a stuck copy shows a blank outline with no message.
 - After 3.3.0 ships: `Join-Lanes.ps1 -CleanUp` for the four lane copies.

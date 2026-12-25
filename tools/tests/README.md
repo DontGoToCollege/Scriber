@@ -4,3 +4,4 @@
 - `start-check.ps1 -Exe <built exe> -SecondStart`: also one window per outline, with real processes.
 - `kill-save.ps1`: kills the real save code 120 times (drafts, backups, settings, Save as) and checks nothing is lost or
   half written (build Debug first).
+- `testpc-input.ps1`: keys, clicks, drags and saved-outline reads for hands-on checks on the test PC (`C:\TestPC`).
