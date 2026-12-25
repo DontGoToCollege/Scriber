@@ -2,6 +2,11 @@
 
 Remove a line once it has shipped; delete this file when the list is empty.
 
+## Where it stands (2026-12-24)
+
+Step 0 is done (`c97446d`, `af6862c`, `296ef60`; self-check passes). Next: start the four step 1 lanes together, once
+the PC has restarted so the 16384 MB page file applies. Run `Get-SwarmPlan.ps1` first.
+
 ## Order
 
 | Step | Lane | Pieces | Release |
