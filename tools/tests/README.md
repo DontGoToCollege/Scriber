@@ -5,3 +5,4 @@
 - `kill-save.ps1`: kills the real save code 120 times (drafts, backups, settings, Save as) and checks nothing is lost or
   half written (build Debug first).
 - `testpc-input.ps1`: keys, clicks, drags and saved-outline reads for hands-on checks on the test PC (`C:\TestPC`).
+- `testpc-safety.ps1`: power cut during saves, full drive and file read-back checks on the test PC (after `testpc-input.ps1`).
