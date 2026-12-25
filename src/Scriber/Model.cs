@@ -116,6 +116,14 @@ public sealed class Comment : Message
 {
     public string BlockId { get; set; } = "";
     public bool Resolved { get; set; }
+    /// <summary>The words commented on (null: the whole row), and where they started in the row's text.</summary>
+    public string? Quote { get; set; }
+    public int? QuoteAt { get; set; }
+    /// <summary>A suggested change: the new text for those words or the whole row, the row's text when it was suggested,
+    /// and what the author decided (null: nothing yet).</summary>
+    public string? Replacement { get; set; }
+    public string? Before { get; set; }
+    public bool? Accepted { get; set; }
     public List<Message> Replies { get; set; } = new();
     /// <summary>1.x name for ModifiedAt; only read.</summary>
     public DateTimeOffset? UpdatedAt { get; set; }
@@ -143,13 +151,23 @@ public sealed class Doc
     public SortSpec Sort { get; set; } = new();
     public List<Block> Blocks { get; set; } = new();
     public List<Comment> Comments { get; set; } = new();
+    /// <summary>Ids of deleted threads, so a merge doesn't bring them back.</summary>
+    public List<string>? Deleted { get; set; }
+    /// <summary>Rows joined into others (gone row to kept row), so a merged comment can follow.</summary>
+    public Dictionary<string, string>? Joined { get; set; }
+
+    public void Forget(IEnumerable<Comment> gone)
+    {
+        foreach (var c in gone)
+            if (Deleted?.Contains(c.Id) != true) (Deleted ??= new()).Add(c.Id);
+    }
 
     public static string NewId() => Guid.NewGuid().ToString();
     public static Doc New() => new() { Blocks = { new Block() } };
 }
 
 /// <summary>Reading, writing, importing and merging outline files.</summary>
-public static class DocFile
+public static partial class DocFile
 {
     static readonly JsonSerializerOptions Pretty = Options(true), Compact = Options(false);
 
@@ -316,70 +334,6 @@ public static class DocFile
                 h.Text ??= "";
             }
         }
-    }
-
-    public readonly record struct MergeResult(int Comments, int Replies, int Updates)
-    {
-        public bool Any => Comments + Replies + Updates > 0;
-    }
-
-    /// <summary>Adds a returned review copy's new comments and replies to <paramref name="into"/>. Matched by id; an
-    /// edited message keeps the newer version (or the one whose history holds the other's text); resolved follows
-    /// the newer thread. Row text in the copy is ignored: reviewers comment, the author writes.
-    /// shortcut: no record of deleted threads, so a thread deleted here comes back if the copy still has it.</summary>
-    public static MergeResult Merge(Doc into, Doc from)
-    {
-        int comments = 0, replies = 0, updates = 0;
-        foreach (var theirs in from.Comments)
-        {
-            var mine = into.Comments.FirstOrDefault(c => c.Id == theirs.Id);
-            if (mine == null)
-            {
-                into.Comments.Add(theirs);
-                comments++;
-                continue;
-            }
-            bool theirsNewer = theirs.ModifiedAt > mine.ModifiedAt;
-            if (TakeNewer(mine, theirs)) updates++;
-            foreach (var r in theirs.Replies)
-            {
-                var mr = mine.Replies.FirstOrDefault(x => x.Id == r.Id);
-                if (mr == null)
-                {
-                    mine.Replies.Add(r);
-                    replies++;
-                }
-                else if (TakeNewer(mr, r)) updates++;
-            }
-            mine.Replies = mine.Replies.OrderBy(r => r.CreatedAt).ToList();
-            if (theirsNewer)
-            {
-                if (mine.Resolved != theirs.Resolved) updates++;
-                mine.Resolved = theirs.Resolved;
-                mine.ModifiedAt = theirs.ModifiedAt;
-            }
-        }
-        return new(comments, replies, updates);
-    }
-
-    static bool TakeNewer(Message mine, Message theirs)
-    {
-        var history = mine.History.Concat(theirs.History)
-            .GroupBy(h => (h.ModifiedAt, h.Text)).Select(g => g.First()).OrderBy(h => h.ModifiedAt).ToList();
-        bool differ = mine.Text != theirs.Text;
-        bool take = differ && (theirs.History.Any(h => h.Text == mine.Text) ? true
-            : mine.History.Any(h => h.Text == theirs.Text) ? false
-            : theirs.ModifiedAt > mine.ModifiedAt);
-        if (take)
-        {
-            if (!history.Any(h => h.Text == mine.Text))
-                history.Add(new HistoryEntry { Author = mine.Author, Text = mine.Text, ModifiedAt = mine.ModifiedAt });
-            mine.Author = theirs.Author;
-            mine.Text = theirs.Text;
-            if (theirs.ModifiedAt > mine.ModifiedAt) mine.ModifiedAt = theirs.ModifiedAt;
-        }
-        mine.History = history.OrderBy(h => h.ModifiedAt).ToList();
-        return take;
     }
 
     /// <summary>Dates from older files can be missing, null, numbers or odd strings; none of that should stop a file opening.</summary>

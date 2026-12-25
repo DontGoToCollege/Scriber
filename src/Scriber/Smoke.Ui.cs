@@ -110,6 +110,7 @@ sealed partial class SelfTest
         Check(w._files.SaveTo(file), "save the colors");
         var saved = DocFile.Load(file);
         for (int i = 0; i < saved.Blocks.Count; i++) saved.Blocks[i].Id = i.ToString();
+        saved.Joined = null; // random ids too
         return DocFile.ToJson(saved);
     }
 

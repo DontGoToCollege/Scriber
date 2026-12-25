@@ -113,10 +113,12 @@ sealed partial class SelfTest(MainWindow w)
             copy.Blocks[0].Runs = new() { new TextRun { Text = "Reviewer's text change" } };
             var copyFile = Path.Combine(dir, "returned" + AppInfo.FileExtension);
             DocFile.Save(copy, copyFile);
+            w._smokeAsk = _ => MessageBoxResult.Yes; // the copy's row text differs
             var merged = w.MergeFile(copyFile);
             Check(merged.Comments == 1 && merged.Replies == 1 && w._doc.Comments.Count == 2 && w._doc.Comments[0].Replies.Count == 2, "merge adds new comments and replies");
             Check(w._doc.Blocks[0].Text == "First", "merge leaves row text alone");
             Check(!w.MergeFile(copyFile).Any, "merging the same copy again adds nothing");
+            w._smokeAsk = null;
 
             // import a 2.x saved page
             var old = DocFile.Parse(Fixture2x);

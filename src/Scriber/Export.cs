@@ -47,7 +47,7 @@ static class Export
                 sb.AppendLine().AppendLine(RowName(doc, g.Key));
                 foreach (var c in g)
                 {
-                    sb.AppendLine($"  [{(c.Resolved ? "Resolved" : "Open")}] {c.Author} ({c.ModifiedAt.ToLocalTime():g}): {Indent(c.Text, 4)}");
+                    sb.AppendLine($"  [{(c.Resolved ? "Resolved" : "Open")}] {c.Author} ({c.ModifiedAt.ToLocalTime():g}): {Indent(Anchors.Described(c), 4)}");
                     foreach (var r in c.Replies) sb.AppendLine($"      {r.Author} ({r.ModifiedAt.ToLocalTime():g}): {Indent(r.Text, 8)}");
                 }
             }
@@ -114,7 +114,7 @@ static class Export
             p.Inlines.Add(new Run(m.Author) { FontWeight = FontWeights.SemiBold });
             p.Inlines.Add(new Run($"  {m.ModifiedAt.ToLocalTime():g}") { Foreground = MainWindow.Br("#64748B"), FontSize = 11 });
             p.Inlines.Add(new LineBreak());
-            p.Inlines.Add(new Run(m.Text));
+            p.Inlines.Add(new Run(m is Comment c ? Anchors.Described(c) : m.Text));
             return p;
         }
     }

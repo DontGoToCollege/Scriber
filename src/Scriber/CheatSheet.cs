@@ -35,7 +35,8 @@ sealed class CheatSheet(MainWindow w)
         }),
         ("Review and find", new[]
         {
-            ("Double-click", "Comment on the row"), ("Esc", "Close or deselect, else show or hide Review"), ("Ctrl+F / Ctrl+H", "Find / replace"), ("F3 / Shift+F3", "Next / previous match"),
+            ("Double-click", "Comment on the row"), ("Ctrl+Alt+M", "Comment on the selected words"), ("F8 / Shift+F8", "Next / previous open comment"),
+            ("Esc", "Close or deselect, else show or hide Review"), ("Ctrl+F / Ctrl+H", "Find / replace"), ("F3 / Shift+F3", "Next / previous match"),
         }),
         ("Files and view", new[]
         {

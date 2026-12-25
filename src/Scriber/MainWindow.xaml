@@ -109,7 +109,7 @@
                 <Button x:Name="IndentButton" Style="{StaticResource Glyph}" Content="&#xE291;" ToolTip="Indent (Tab, Alt+→)" AutomationProperties.Name="Indent" />
                 <Border Style="{StaticResource Sep}" />
                 <Button x:Name="AddButton" Style="{StaticResource Glyph}" Content="&#xE710;" ToolTip="Add row" AutomationProperties.Name="Add row" />
-                <Button x:Name="CommentButton" Style="{StaticResource Glyph}" Content="&#xE90A;" ToolTip="Add comment (double-click a row)"
+                <Button x:Name="CommentButton" Style="{StaticResource Glyph}" Content="&#xE90A;" ToolTip="Comment on the selected words or the row (Ctrl+Alt+M)"
                         AutomationProperties.Name="Add comment" />
                 <Button x:Name="ExpandButton" Style="{StaticResource Glyph}" Content="&#xE740;" ToolTip="Expand all rows" AutomationProperties.Name="Expand all rows" />
                 <Button x:Name="CollapseButton" Style="{StaticResource Glyph}" Content="&#xE73F;" ToolTip="Collapse all rows"
@@ -186,6 +186,7 @@
                               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
                     <Grid x:Name="Page">
                         <StackPanel x:Name="Rows" />
+                        <Canvas x:Name="Marks" IsHitTestVisible="False" />
                         <Canvas x:Name="Overlay" IsHitTestVisible="False">
                             <Rectangle x:Name="DropLine" Height="3" Fill="{DynamicResource Accent}" RadiusX="1.5" RadiusY="1.5" Visibility="Collapsed" />
                         </Canvas>
@@ -229,7 +230,13 @@
                         </StackPanel>
                         <StackPanel>
                             <TextBlock x:Name="ReviewTitle" Text="Review" FontSize="16" FontWeight="SemiBold" />
-                            <TextBlock x:Name="OpenCount" Foreground="{DynamicResource Muted}" FontSize="12" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="OpenCount" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <Button x:Name="PrevComment" Style="{StaticResource Glyph}" Content="&#xE70E;" FontSize="10"
+                                        ToolTip="Previous open comment (Shift+F8)" AutomationProperties.Name="Previous open comment" />
+                                <Button x:Name="NextComment" Style="{StaticResource Glyph}" Content="&#xE70D;" FontSize="10"
+                                        ToolTip="Next open comment (F8)" AutomationProperties.Name="Next open comment" />
+                            </StackPanel>
                         </StackPanel>
                     </DockPanel>
                     <StackPanel x:Name="ScopePanel" Grid.Row="2" />
@@ -240,10 +247,25 @@
                                 AutomationProperties.Name="Sort direction" />
                     </StackPanel>
                     <StackPanel x:Name="Composer" Grid.Row="4" Margin="0,0,0,8" Visibility="Collapsed">
+                        <DockPanel x:Name="QuoteLine" Visibility="Collapsed" Margin="0,0,0,6">
+                            <Button x:Name="QuoteDrop" DockPanel.Dock="Right" Style="{StaticResource Small}" Content="Whole row" Margin="8,0,0,0"
+                                    ToolTip="Comment on the whole row instead" />
+                            <TextBlock x:Name="QuoteText" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontStyle="Italic"
+                                       TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <StackPanel x:Name="SuggestPanel" Visibility="Collapsed" Margin="0,0,0,6">
+                            <TextBlock Text="New text" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,0,0,4" />
+                            <TextBox x:Name="SuggestBox" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="160" VerticalScrollBarVisibility="Auto"
+                                     AutomationProperties.Name="Suggested text" />
+                            <TextBlock Text="Why (optional)" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,8,0,0" />
+                        </StackPanel>
                         <TextBox x:Name="NewComment" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" MaxHeight="200"
                                  VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="New comment" />
-                        <Button x:Name="PostButton" Style="{StaticResource SmallPrimary}" Content="Add comment" HorizontalAlignment="Right"
-                                Margin="0,6,0,0" />
+                        <DockPanel Margin="0,6,0,0">
+                            <Button x:Name="SuggestToggle" DockPanel.Dock="Left" Style="{StaticResource Small}" Content="Suggest a change"
+                                    ToolTip="Propose new text for the row, or for the selected words" />
+                            <Button x:Name="PostButton" Style="{StaticResource SmallPrimary}" Content="Add comment" HorizontalAlignment="Right" />
+                        </DockPanel>
                     </StackPanel>
                     <ScrollViewer Grid.Row="5" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel x:Name="CommentsList" />

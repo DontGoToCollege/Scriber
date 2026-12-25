@@ -6,7 +6,7 @@ using static Scriber.MainWindow;
 namespace Scriber;
 
 /// <summary>The review panel: comments on rows, replies, resolve, edit with history, filters and sorting.</summary>
-sealed class ReviewPanel(MainWindow w)
+sealed partial class ReviewPanel(MainWindow w)
 {
     internal bool _review;
     string _filter = "open";
@@ -75,6 +75,19 @@ sealed class ReviewPanel(MainWindow w)
             if (!_settingComposer && _addMode != null) _drafts["new:" + _addMode] = w.NewComment.Text;
         };
         w.PostButton.Click += (_, _) => PostComment();
+        w.SuggestToggle.Click += (_, _) => ToggleSuggest();
+        w.SuggestBox.TextChanged += (_, _) =>
+        {
+            if (!_settingComposer && _addMode != null && _suggest.ContainsKey(_addMode)) _drafts["suggest:" + _addMode] = w.SuggestBox.Text;
+        };
+        w.QuoteDrop.Click += (_, _) =>
+        {
+            _quote = null;
+            ShowQuote();
+        };
+        new WordMarks(w).Wire();
+        w.PrevComment.Click += (_, _) => StepComment(-1);
+        w.NextComment.Click += (_, _) => StepComment(1);
     }
 
     /// <summary>The name is asked once; after that it's a line with a Change button.</summary>
@@ -139,6 +152,8 @@ sealed class ReviewPanel(MainWindow w)
         _naming = false;
         _openBoxes.Clear();
         _drafts.Clear();
+        _quote = null;
+        _suggest.Clear();
         _joins.Clear();
     }
 
@@ -150,7 +165,7 @@ sealed class ReviewPanel(MainWindow w)
         {
             _scope = null;
             // keep "Add comments" (and its draft) for next time only if something was typed
-            if (_addMode != null && string.IsNullOrWhiteSpace(_drafts.GetValueOrDefault("new:" + _addMode)))
+            if (_addMode != null && !_suggest.ContainsKey(_addMode) && string.IsNullOrWhiteSpace(_drafts.GetValueOrDefault("new:" + _addMode)))
             {
                 _addMode = null;
                 _session.Clear();
@@ -210,7 +225,13 @@ sealed class ReviewPanel(MainWindow w)
     public void OpenAdd(string id)
     {
         _review = true;
-        if (_addMode != id) _session.Clear();
+        if (_addMode != id)
+        {
+            _session.Clear();
+            _quote = null;
+        }
+        TakeSelection(id);
+        DropUntouched(id);
         _addMode = id;
         _scope = null;
         RenderReview();
@@ -254,6 +275,7 @@ sealed class ReviewPanel(MainWindow w)
         }
         w.ScopePanel.Children.Clear();
         w.CommentsList.Children.Clear();
+        _cards.Clear();
 
         if (_addMode != null)
         {
@@ -268,6 +290,8 @@ sealed class ReviewPanel(MainWindow w)
             }), buttonFirst: false));
             w.SortBar.Visibility = Visibility.Collapsed;
             w.Composer.Visibility = Visibility.Visible;
+            ShowQuote();
+            ShowSuggest();
             SetComposer(_drafts.GetValueOrDefault("new:" + _addMode, ""));
             var mine = w._doc.Comments.Where(c => _session.Contains(c.Id)).ToList();
             RenderGroups(mine, true);
@@ -351,9 +375,10 @@ sealed class ReviewPanel(MainWindow w)
         all.AddRange(c.Replies);
         int edits = all.Sum(m => m.History.Count);
         int people = all.Select(m => m.Author).Where(a => a.Length > 0).Distinct().Count();
-        var head = HeaderButton(open, c.Text.Replace('\n', ' '), $"💬 {all.Count}   ✎ {edits}   👤 {people}", () =>
+        var head = HeaderButton(open, c.Replacement != null && c.Text.Length == 0 ? "Suggested change" : c.Text.Replace('\n', ' '), $"💬 {all.Count}   ✎ {edits}   👤 {people}", () =>
         {
             if (!_closedThreads.Remove(c.Id)) _closedThreads.Add(c.Id);
+            Jump(c);
             RenderReview();
         });
         var panel = new StackPanel();
@@ -361,24 +386,29 @@ sealed class ReviewPanel(MainWindow w)
         if (open)
         {
             var body = new StackPanel { Margin = new Thickness(8, 0, 8, 8) };
+            if (c.Replacement != null) body.Children.Add(SuggestionNote(c));
+            else if (c.Quote != null) body.Children.Add(QuoteNote(c));
             body.Children.Add(MessageNode(c, c, false, sessionOnly));
             foreach (var r in c.Replies) body.Children.Add(MessageNode(r, c, true, sessionOnly));
             if (!sessionOnly)
             {
                 var replyKey = "reply:" + c.Id;
                 if (_openBoxes.Contains(replyKey)) body.Children.Add(EditorBox(replyKey, "", "Respond", text => SendReply(c, text)));
-                body.Children.Add(ButtonRow(
-                    SmallButton("Respond", () => Respond(c)),
-                    SmallButton(c.Resolved ? "Reopen" : "Resolve", () => ToggleResolved(c)),
-                    SmallButton("Delete thread", () => DeleteThread(c))));
+                UIElement[] verdict = c.Replacement != null && c.Accepted == null ? Decisions(c)
+                    : [SmallButton(c.Resolved ? "Reopen" : "Resolve", () => ToggleResolved(c))];
+                body.Children.Add(ButtonRow([.. verdict, SmallButton("Respond", () => Respond(c)), SmallButton("Delete thread", () => DeleteThread(c))]));
             }
             panel.Children.Add(body);
         }
-        return new Border
+        var card = new Border
         {
             Background = Theme.Of(c.Resolved ? "ResolvedBg" : "Subtle"), BorderBrush = Theme.Of("Border"), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 6, 0, 0), Child = panel,
+            CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 6, 0, 0), Child = panel, Tag = c,
         };
+        JumpOnClick(card, c);
+        _cards[c.Id] = card;
+        if (c.Id == _current) card.BorderBrush = Theme.Of("Accent");
+        return card;
     }
 
     UIElement MessageNode(Message m, Comment thread, bool isReply, bool sessionOnly)
@@ -390,7 +420,7 @@ sealed class ReviewPanel(MainWindow w)
         p.Children.Add(meta);
         var editKey = "edit:" + m.Id;
         if (!sessionOnly && _openBoxes.Contains(editKey)) p.Children.Add(EditorBox(editKey, m.Text, "Save edit", text => SaveEdit(m, thread, text)));
-        else p.Children.Add(new TextBlock { Text = m.Text, TextWrapping = TextWrapping.Wrap });
+        else if (m.Text.Length > 0) p.Children.Add(new TextBlock { Text = m.Text, TextWrapping = TextWrapping.Wrap });
         var histKey = "hist:" + m.Id;
         if (_openBoxes.Contains(histKey))
             foreach (var h in Enumerable.Reverse(m.History))
@@ -471,7 +501,15 @@ sealed class ReviewPanel(MainWindow w)
     {
         var author = RequireName();
         var text = w.NewComment.Text.Trim();
-        if (author == null || text.Length == 0 || _addMode == null) return;
+        if (author == null || _addMode == null) return;
+        bool suggesting = _suggest.TryGetValue(_addMode, out var s);
+        if (!suggesting && text.Length == 0) return;
+        var proposed = suggesting ? w.SuggestBox.Text.Replace("\r\n", "\n").TrimEnd('\n') : null;
+        if (suggesting && proposed == (s.Quote?.Words ?? s.Before))
+        {
+            w.Toast("The new text is the same as the old");
+            return;
+        }
         if (w.Index(_addMode) < 0)
         {
             w.Toast("That row was deleted, so the comment wasn't posted"); // the text stays in the box
@@ -480,6 +518,18 @@ sealed class ReviewPanel(MainWindow w)
         w.Mark();
         var now = DateTimeOffset.UtcNow;
         var c = new Comment { BlockId = _addMode, Author = author, Text = text, CreatedAt = now, ModifiedAt = now };
+        if (suggesting)
+        {
+            (c.Replacement, c.Before, c.Quote, c.QuoteAt) = (proposed, s.Before, s.Quote?.Words, s.Quote?.At);
+            _suggest.Remove(_addMode);
+            _drafts.Remove("suggest:" + _addMode);
+        }
+        else if (_quote is { } q)
+        {
+            var at = Anchors.Find(w._doc.Blocks[w.Index(_addMode)].Text, q.Words, q.At);
+            (c.Quote, c.QuoteAt) = (q.Words, at < 0 ? q.At : at);
+        }
+        _quote = null;
         w._doc.Comments.Add(c);
         _session.Add(c.Id);
         _closedRows.Remove(_addMode);
@@ -543,19 +593,21 @@ sealed class ReviewPanel(MainWindow w)
         RenderReview();
     }
 
-    void ToggleResolved(Comment c)
+    internal void ToggleResolved(Comment c)
     {
         w.Mark();
         c.Resolved = !c.Resolved;
+        if (!c.Resolved && c.Accepted == false) c.Accepted = null; // a rejected suggestion can be taken up again
         c.ModifiedAt = DateTimeOffset.UtcNow;
         w.Commit();
         w.RenderRows();
         RenderReview();
     }
 
-    void DeleteThread(Comment c)
+    internal void DeleteThread(Comment c)
     {
         w.Mark();
+        w._doc.Forget([c]);
         w._doc.Comments.Remove(c);
         w.Commit();
         w.RenderRows();

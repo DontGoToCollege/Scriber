@@ -28,6 +28,10 @@ public partial class MainWindow
             Ask($"Could not open {Path.GetFileName(file)}:\n\n{ex.Message}", MessageBoxButton.OK, MessageBoxImage.Warning);
             return default;
         }
+        CommitTyping();
+        if (DocFile.MergeWarning(_doc, d) is { } warning &&
+            Ask($"{warning}\n\nMerging brings in comments, replies and suggestions only; no row text changes. Merge anyway?",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return default;
         Mark();
         var r = DocFile.Merge(_doc, d);
         Commit();

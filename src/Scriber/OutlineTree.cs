@@ -197,6 +197,7 @@ static class OutlineTree
         }
         if (output.Count == 0) output.Add(new Block());
         doc.Blocks = output;
+        doc.Forget(doc.Comments.Where(c => removed.Contains(c.BlockId)));
         doc.Comments.RemoveAll(c => removed.Contains(c.BlockId));
         // Backspace goes to the row above, like in text; Delete to the row that took the removed row's place
         int at = Math.Clamp(preserveChildren ? first - 1 : first, 0, output.Count - 1);

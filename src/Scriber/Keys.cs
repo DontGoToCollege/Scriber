@@ -56,6 +56,18 @@ public partial class MainWindow
             return;
         }
 
+        if (key == Key.F8 && !alt && !ctrl)
+        {
+            Review.StepComment(shift ? -1 : 1);
+            e.Handled = true;
+            return;
+        }
+        if (alt && ctrl && !shift && key == Key.M)
+        {
+            if (_active != null) Review.OpenAdd(_active);
+            e.Handled = true;
+            return;
+        }
         if (alt && ctrl && !shift && key == Key.C)
         {
             StartChord();

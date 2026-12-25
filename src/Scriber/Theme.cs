@@ -20,6 +20,7 @@ static class Theme
         ("OpenBadgeFg", "#92400E", "#FCD34D"), ("DoneBadgeBg", "#DCFCE7", "#193A28"), ("DoneBadgeFg", "#166534", "#86EFAC"),
         ("Toast", "#172033", "#3A4353"), ("ToastLink", "#93C5FD", "#BFDBFE"), ("Guide", "#E3E8EF", "#2F3643"),
         ("Scrim", "#660F172A", "#99000000"), ("Thumb", "#CBD5E1", "#465063"), ("FindMark", "#66FACC15", "#40FACC15"),
+        ("Mark", "#40A855F7", "#50A855F7"),
     };
 
     public static void Apply(bool dark)

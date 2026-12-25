@@ -59,6 +59,7 @@ static class RowJoin
             (into.Runs, into.RowStyle, into.Type, into.Checked, into.Heading) = (from.Runs, from.RowStyle, from.Type, from.Checked, from.Heading);
         else into.Runs = TextRun.Merge(into.Runs.Concat(Restyle(from.Runs, RowFmt.Of(from), RowFmt.Of(into))));
         blocks.RemoveAt(at);
+        (doc.Joined ??= new())[from.Id] = into.Id;
         foreach (var c in doc.Comments)
             if (c.BlockId == from.Id) c.BlockId = into.Id;
         if (end > at + 1) OutlineTree.Reveal(blocks, at); // never leave the children folded away
