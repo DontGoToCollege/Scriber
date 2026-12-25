@@ -13,12 +13,15 @@ public static class Html
         public List<TextRun> Runs = new();
         public int Level;
         public string Type = "none";
+        public bool Checked;
+        public int Heading;
         public string Text => string.Concat(Runs.Select(r => r.Text));
         internal string? WordList;   // Word list paragraph: list id and level ("l0 level1")
         internal double? WordMargin; // and its left margin in points, when it has one
     }
 
-    sealed record Fmt(bool? Bold, bool? Italic, bool? Underline, string? Font, double? Size, string? Color)
+    sealed record Fmt(bool? Bold, bool? Italic, bool? Underline, string? Font, double? Size, string? Color,
+        bool? Strike = null, string? Highlight = null, string? Link = null)
     {
         public static readonly Fmt None = new(null, null, null, null, null, null);
     }
@@ -100,6 +103,9 @@ public static class Html
             case "b" or "strong": f = f with { Bold = true }; break;
             case "i" or "em": f = f with { Italic = true }; break;
             case "u" or "ins": f = f with { Underline = true }; break;
+            case "s" or "strike" or "del": f = f with { Strike = true }; break;
+            case "mark": f = f with { Highlight = RichText.DefaultHighlight }; break;
+            case "a": f = f with { Link = Attr(attrs, "href") is { } href && Links.Safe(href) != null ? href : null }; break;
             case "font":
                 if (Attr(attrs, "face") is { } face) f = f with { Font = FirstFamily(face) };
                 if (Hex.Parse(Attr(attrs, "color")) is { } c) f = f with { Color = c };
@@ -121,7 +127,15 @@ public static class Html
                 case "font-style": f = f with { Italic = val is "italic" or "oblique" }; break;
                 case "text-decoration" or "text-decoration-line":
                     if (val.Contains("underline")) f = f with { Underline = true };
-                    else if (val.Contains("none")) f = f with { Underline = false };
+                    if (val.Contains("line-through")) f = f with { Strike = true };
+                    if (val.Contains("none")) f = f with { Underline = false, Strike = null };
+                    break;
+                // only real highlights (Word's, or <mark>): pages copied from the web carry their page color as a background
+                case "mso-highlight":
+                    if (Hex.Parse(val) is { } hi) f = f with { Highlight = hi };
+                    break;
+                case "background" or "background-color" when name == "mark":
+                    if (Hex.Parse(val) is { } bg) f = f with { Highlight = bg };
                     break;
                 case "font-family":
                     if (FirstFamily(decl[(colon + 1)..]) is { } fam) f = f with { Font = fam };
@@ -156,6 +170,7 @@ public static class Html
     static TextRun Run(string text, Fmt f) => new()
     {
         Text = text, Bold = f.Bold, Italic = f.Italic, Underline = f.Underline, Font = f.Font, Size = f.Size, Color = f.Color,
+        Strike = f.Strike, Highlight = f.Highlight, Link = f.Link,
     };
 
     /// <summary>One 2.x row (contenteditable HTML) as runs; line breaks become "\n".</summary>
@@ -178,19 +193,25 @@ public static class Html
         var items = new List<Item>();
         var lists = new List<string>();
         Item? cur = null;
-        bool inLi = false, heading = false;
+        bool inLi = false;
+        int heading = 0;
         int under = 0; // rows after a heading go one level under it
         void Finish()
         {
             if (cur != null)
             {
                 cur.Runs = Trim(TextRun.Merge(cur.Runs));
-                if (heading) foreach (var r in cur.Runs) r.Bold ??= true;
+                if (heading > 0)
+                {
+                    cur.Heading = Math.Min(3, heading);
+                    foreach (var r in cur.Runs) r.Bold ??= true;
+                }
+                Box(cur);
                 if (cur.Text.Trim().Length > 0) items.Add(cur);
             }
             cur = null;
             inLi = false;
-            heading = false;
+            heading = 0;
         }
         int ListLevel() => Math.Max(0, lists.Count - 1) + under;
 
@@ -221,7 +242,7 @@ public static class Html
                     Finish();
                     under = e.Name[1] - '0';
                     cur = new Item { Level = under - 1 };
-                    heading = true;
+                    heading = under;
                     break;
                 case Kind.Open when BlockTags.Contains(e.Name) && !inLi:
                     Finish();
@@ -258,6 +279,17 @@ public static class Html
         return Normalize(items);
     }
 
+    static readonly Regex CheckMark = new(@"^(?:\[(?<x>[ xX])\]|(?<x>[☐☑☒]))(?:\s+|$)");
+
+    /// <summary>A row that starts with a box ("[x] ", "☐ ") is a checkbox row.</summary>
+    static void Box(Item item)
+    {
+        if (CheckMark.Match(item.Text) is not { Success: true } m) return;
+        item.Type = "check";
+        item.Checked = m.Groups["x"].Value is "x" or "X" or "☑" or "☒";
+        item.Runs = TextRun.Split(item.Runs, m.Length).after;
+    }
+
     static double? Points(Match m)
     {
         if (!m.Success || !double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float,
@@ -276,8 +308,12 @@ public static class Html
     /// indent in the text is one level). Text without any indents (PDFs, Word's plain text) gets its levels from the
     /// markers instead: each new kind of marker (•, o, ▪ or 1., a., i.) is one level deeper. Lines a PDF wrapped are
     /// joined again. Markdown: # headings, - and 1. lists, **bold** and *italic*.</summary>
-    public static List<Item> FromPlain(string text)
+    /// <param name="markdown">A Markdown file: a backslash before a sign means just that sign.</param>
+    public static List<Item> FromPlain(string text, bool markdown = false)
     {
+        // escaped signs hide as private-use characters while the marks are read, then come back as themselves
+        if (markdown) text = Regex.Replace(text, @"\\([!-/:-@\[-`{-~])", m => ((char)(0xE000 + m.Groups[1].Value[0])).ToString());
+        static string Back(string s) => string.Concat(s.Select(c => c is > '\uE020' and < '\uE07F' ? (char)(c - 0xE000) : c));
         var raw = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
         bool outlineOk = raw.Count(l => Marker.Match(l.Trim()) is { Success: true } m && m.Groups["outline"].Success) >= 2;
         Match? Mark(string body)
@@ -323,6 +359,12 @@ public static class Html
         var kinds = new List<string>();  // other marker kinds in the order they first appear (levels when there are no indents)
         char lastLetter = '\0';
         int under = 0;                   // after a Markdown heading, rows go under it
+        // a heading's text as a row's: bold, and styled as that heading
+        static void AsHeading(Item item, int level)
+        {
+            item.Heading = Math.Min(3, level);
+            foreach (var r in item.Runs) r.Bold ??= true;
+        }
         bool textBefore = false;         // a line without a marker came first: lists go under it
         var items = new List<Item>();
         foreach (var (line, lead) in lines.Zip(leads))
@@ -332,13 +374,19 @@ public static class Html
             {
                 under = h.Groups[1].Length;
                 var hi = new Item { Level = under - 1, Runs = Inline(h.Groups[2].Value) };
-                foreach (var r in hi.Runs) r.Bold ??= true;
+                AsHeading(hi, under);
                 items.Add(hi);
                 textBefore = false;
                 continue;
             }
             var m = Mark(body);
             var item = new Item { Runs = Inline(m != null ? m.Groups["t"].Value : body) };
+            Box(item);
+            if (m != null && Heading.Match(item.Text) is { Success: true } nested)
+            {
+                item.Runs = TextRun.Split(item.Runs, nested.Groups[2].Index).after;
+                AsHeading(item, nested.Groups[1].Length);
+            }
             int level = lead.Count(c => c == '\t') + lead.Count(c => c == ' ') / unit;
             if (m != null)
             {
@@ -354,7 +402,7 @@ public static class Html
                     if (!roman) lastLetter = mk[0];
                 }
                 else kind = mk is "" or "·" or "●" ? "•" : mk;
-                item.Type = kind is "1" or "1.1" or "a" or "A" or "i" or "I" ? "number" : "bullet";
+                if (item.Type != "check") item.Type = kind is "1" or "1.1" or "a" or "A" or "i" or "I" ? "number" : "bullet";
                 if (m.Groups["outline"].Success) level = m.Groups["outline"].Value.Count(c => c == '.');
                 else if (!indented)
                 {
@@ -368,21 +416,34 @@ public static class Html
             item.Level = under + level;
             items.Add(item);
         }
+        if (markdown)
+            foreach (var r in items.SelectMany(x => x.Runs))
+                (r.Text, r.Link) = (Back(r.Text), r.Link == null ? null : Back(r.Link));
         return Normalize(items);
     }
 
-    static readonly Regex Emphasis = new(@"\*\*(?<b>.+?)\*\*|__(?<b>.+?)__|(?<![\w*])\*(?!\s)(?<i>.+?)(?<!\s)\*(?![\w*])|(?<!\w)_(?!\s)(?<i>.+?)(?<!\s)_(?!\w)");
+    static readonly Regex Emphasis = new(@"\[(?<t>[^\]]+)\]\((?<u>[^()\s]+)\)|~~(?<s>.+?)~~|\*\*(?<b>.+?)\*\*|__(?<b>.+?)__" +
+                                         @"|(?<![\w*])\*(?!\s)(?<i>.+?)(?<!\s)\*(?![\w*])|(?<!\w)_(?!\s)(?<i>.+?)(?<!\s)_(?!\w)");
 
-    /// <summary>Markdown **bold** and *italic* as runs; everything else stays as typed.</summary>
+    /// <summary>Markdown **bold**, *italic*, ~~struck~~ and [links](address) as runs; everything else stays as typed.</summary>
     static List<TextRun> Inline(string s)
     {
         var runs = new List<TextRun>();
         int at = 0;
         foreach (Match m in Emphasis.Matches(s))
         {
+            if (m.Groups["u"].Success && Links.Safe(m.Groups["u"].Value) == null) continue; // stays as written
             if (m.Index > at) runs.Add(new TextRun { Text = s[at..m.Index] });
-            runs.Add(m.Groups["b"].Success ? new TextRun { Text = m.Groups["b"].Value, Bold = true } : new TextRun { Text = m.Groups["i"].Value, Italic = true });
             at = m.Index + m.Length;
+            var g = new[] { "t", "s", "b", "i" }.Select(n => m.Groups[n]).First(x => x.Success);
+            foreach (var r in Inline(g.Value)) // one kind of mark can be inside another
+            {
+                if (g.Name == "t") r.Link = m.Groups["u"].Value;
+                else if (g.Name == "s") r.Strike = true;
+                else if (g.Name == "b") r.Bold = true;
+                else r.Italic = true;
+                runs.Add(r);
+            }
         }
         if (at < s.Length) runs.Add(new TextRun { Text = s[at..] });
         return TextRun.Merge(runs);
@@ -410,11 +471,12 @@ public static class Html
         foreach (var b in rows)
         {
             int level = b.Level - min;
-            string content = RowHtml(b);
+            string content = (b.Type == "check" ? b.Checked ? "☑ " : "☐ " : "") + RowHtml(b);
             if (level == 0 && b.Type == "none")
             {
                 CloseTo(0);
-                sb.Append("<p>").Append(content).Append("</p>");
+                var p = b.Heading > 0 ? "h" + b.Heading : "p";
+                sb.Append('<').Append(p).Append('>').Append(content).Append("</").Append(p).Append('>');
                 continue;
             }
             string tag = b.Type == "number" ? "ol" : "ul";
@@ -436,23 +498,40 @@ public static class Html
                 open.Add((t, false));
             }
             if (open[^1].li) sb.Append("</li>");
-            sb.Append(b.Type == "none" ? "<li style=\"list-style-type:none\">" : "<li>").Append(content);
+            sb.Append(b.Type is "none" or "check" ? "<li style=\"list-style-type:none\">" : "<li>").Append(content);
             open[^1] = (open[^1].tag, true);
         }
         CloseTo(0);
         return sb.ToString();
     }
 
+    /// <summary>A row's look as CSS, written from what Scriber reads in it: a file's own text never reaches a style.</summary>
+    static string? RowCss(Block b)
+    {
+        var st = RowFmt.Of(b);
+        bool Has(string key) => b.RowStyle?.ContainsKey(key) == true;
+        var css = new List<string>();
+        if (Has("font-family") && Regex.IsMatch(st.Font, @"^[\p{L}\p{M}\p{N} _.\-]+$")) css.Add("font-family:'" + st.Font + "'");
+        if (Has("font-size") || b.Heading > 0) css.Add("font-size:" + Pt(st.Size));
+        if (Has("color")) css.Add("color:" + st.Color);
+        if (Has("font-weight") || b.Heading > 0) css.Add("font-weight:" + (st.Bold ? "700" : "400"));
+        if (Has("font-style")) css.Add("font-style:" + (st.Italic ? "italic" : "normal"));
+        if (st.Underline) css.Add("text-decoration:underline");
+        return css.Count > 0 ? string.Join(";", css) : null;
+    }
+
+    static string Pt(double px) => (px * 0.75).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "pt";
+
     static string RowHtml(Block b)
     {
         var sb = new StringBuilder();
-        var rowCss = b.RowStyle is { Count: > 0 } rs ? string.Join(";", rs.Select(kv => kv.Key + ":" + kv.Value)) : null;
+        var rowCss = RowCss(b);
         if (rowCss != null) sb.Append("<span style=\"").Append(WebUtility.HtmlEncode(rowCss)).Append("\">");
         foreach (var r in b.Runs)
         {
             var css = new List<string>();
-            if (r.Font != null) css.Add("font-family:'" + r.Font + "'");
-            if (r.Size is double s) css.Add("font-size:" + (s * 0.75).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "pt");
+            if (r.Font != null && Regex.IsMatch(r.Font, @"^[\p{L}\p{M}\p{N} _.\-]+$")) css.Add("font-family:'" + r.Font + "'");
+            if (r.Size is double s) css.Add("font-size:" + Pt(s));
             if (r.Color != null) css.Add("color:" + r.Color);
             if (r.Bold == false) css.Add("font-weight:normal");
             if (r.Italic == false) css.Add("font-style:normal");
@@ -460,6 +539,9 @@ public static class Html
             if (r.Bold == true) text = "<b>" + text + "</b>";
             if (r.Italic == true) text = "<i>" + text + "</i>";
             if (r.Underline == true) text = "<u>" + text + "</u>";
+            if (r.Strike == true) text = "<s>" + text + "</s>";
+            if (r.Highlight != null) text = "<mark style=\"background:" + Hex.Parse(r.Highlight) + "\">" + text + "</mark>";
+            if (Links.Safe(r.Link) != null) text = "<a href=\"" + WebUtility.HtmlEncode(r.Link) + "\">" + text + "</a>";
             sb.Append(css.Count > 0 ? "<span style=\"" + WebUtility.HtmlEncode(string.Join(";", css)) + "\">" + text + "</span>" : text);
         }
         if (rowCss != null) sb.Append("</span>");
@@ -471,7 +553,7 @@ public static class Html
     {
         int min = rows.Count > 0 ? rows.Min(b => b.Level) : 0;
         return string.Join("\r\n", rows.Select(b => new string('\t', b.Level - min) +
-            (b.Type == "bullet" ? "• " : b.Type == "number" ? numbers.GetValueOrDefault(b.Id, 1) + ". " : "") +
+            (b.Type == "bullet" ? "• " : b.Type == "number" ? numbers.GetValueOrDefault(b.Id, 1) + ". " : b.Type == "check" ? b.Checked ? "[x] " : "[ ] " : "") +
             b.Text.Replace("\n", " ")));
     }
 

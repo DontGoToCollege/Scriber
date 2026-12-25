@@ -8,8 +8,11 @@ namespace Scriber;
 /// <summary>The outline's file: new, open, autosave, save and unsaved drafts.</summary>
 sealed class DocumentFiles(MainWindow w)
 {
-    internal const string OpenFilter = "Outlines (*.scriber, *.notepack, *.html)|*.scriber;*.notepack;*.json;*.html;*.htm|" +
+    internal const string OpenFilter = "Outlines and text (*.scriber, *.notepack, *.html, *.md, *.txt)|*.scriber;*.notepack;*.json;*.html;*.htm;*.md;*.markdown;*.txt|" +
                                        "Scriber outline (*.scriber)|*.scriber|All files (*.*)|*.*";
+
+    /// <summary>Files outlines were imported from since the start: nothing is ever written over them.</summary>
+    internal readonly HashSet<string> Sources = new(StringComparer.OrdinalIgnoreCase);
 
     int _failures;      // saves that failed in a row
     bool _discardDraft; // the user chose to throw the draft away
@@ -72,19 +75,21 @@ sealed class DocumentFiles(MainWindow w)
             return false;
         }
         var dir = Path.GetDirectoryName(Path.GetFullPath(file));
-        if (string.Equals(dir, Path.GetFullPath(PortablePaths.UnsavedDir), StringComparison.OrdinalIgnoreCase))
+        // anything that isn't a .scriber is imported, wherever it lies: it becomes a new outline and is never written to
+        if (!Path.GetExtension(file).Equals(AppInfo.FileExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            Sources.Add(Path.GetFullPath(file));
+            w.LoadDocument(d, null, null);
+            w.Touch();
+            w.Toast($"Imported {Path.GetFileName(file)}. Save it to keep it as a Scriber file.");
+        }
+        else if (string.Equals(dir, Path.GetFullPath(PortablePaths.UnsavedDir), StringComparison.OrdinalIgnoreCase))
             w.LoadDocument(d, null, file, seen);
         else if (string.Equals(dir, Path.GetFullPath(w._backups.Dir), StringComparison.OrdinalIgnoreCase))
         {
             w.LoadDocument(d, null, null); // a backup is never written to
             w.Touch();
             w.Toast("Opened a backup as a new outline. Save it to keep it.");
-        }
-        else if (!Path.GetExtension(file).Equals(AppInfo.FileExtension, StringComparison.OrdinalIgnoreCase))
-        {
-            w.LoadDocument(d, null, null);
-            w.Touch();
-            w.Toast($"Imported {Path.GetFileName(file)}. Save it to keep it as a Scriber file.");
         }
         else if (PortablePaths.IsTemporary(file)) w._safety.OpenTemporary(d, Path.GetFileName(file));
         else
@@ -197,6 +202,12 @@ sealed class DocumentFiles(MainWindow w)
 
     public bool SaveTo(string file)
     {
+        if (TextImport.Is(file) || Sources.Contains(Path.GetFullPath(file)))
+        {
+            w.Ask($"{Path.GetFileName(file)} was not written. Save the outline as a .scriber file under its own name.",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
         if (!w._instances.Claim(file))
         {
             w.Ask($"{Path.GetFileName(file)} is open in another Scriber window. Close it there first, or use another name.",

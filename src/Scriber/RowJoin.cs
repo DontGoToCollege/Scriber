@@ -55,7 +55,8 @@ static class RowJoin
         // the children keep their levels if they still fit under the row now above them
         int up = Math.Max(0, from.Level - blocks[at - 1].Level);
         for (int k = at + 1; k < end; k++) blocks[k].Level -= up;
-        if (into.Runs.Count == 0) (into.Runs, into.RowStyle, into.Type) = (from.Runs, from.RowStyle, from.Type);
+        if (into.Runs.Count == 0)
+            (into.Runs, into.RowStyle, into.Type, into.Checked, into.Heading) = (from.Runs, from.RowStyle, from.Type, from.Checked, from.Heading);
         else into.Runs = TextRun.Merge(into.Runs.Concat(Restyle(from.Runs, RowFmt.Of(from), RowFmt.Of(into))));
         blocks.RemoveAt(at);
         foreach (var c in doc.Comments)

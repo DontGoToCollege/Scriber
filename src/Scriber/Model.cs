@@ -18,6 +18,10 @@ public sealed class TextRun
     public string? Font { get; set; }
     public double? Size { get; set; }
     public string? Color { get; set; }
+    public bool? Strike { get; set; }
+    public string? Highlight { get; set; }
+    /// <summary>An http, https or mailto address; anything else is dropped when a file is read.</summary>
+    public string? Link { get; set; }
 
     public TextRun With(string text)
     {
@@ -27,7 +31,19 @@ public sealed class TextRun
     }
 
     public bool SameFormat(TextRun o) => Bold == o.Bold && Italic == o.Italic && Underline == o.Underline &&
-                                         Font == o.Font && Size == o.Size && Color == o.Color;
+                                         Font == o.Font && Size == o.Size && Color == o.Color &&
+                                         Strike == o.Strike && Highlight == o.Highlight && Link == o.Link;
+
+    /// <summary>A file can come from anyone: drops values that would break the screen or reach outside it.</summary>
+    public void Clean()
+    {
+        Color = Color == null ? null : Hex.Parse(Color);
+        Highlight = Highlight == null ? null : Hex.Parse(Highlight);
+        // a plain family name only: a path or address here would make WPF go looking for font files
+        if (Font != null && !Regex.IsMatch(Font, @"^[\p{L}\p{M}\p{N} _.\-]+$")) Font = null;
+        if (Size is double s && !(s is >= 1 and <= 400)) Size = null;
+        if (Links.Safe(Link) == null) Link = null;
+    }
 
     /// <summary>Drops empty runs and joins neighbours that look the same.</summary>
     public static List<TextRun> Merge(IEnumerable<TextRun> runs)
@@ -63,8 +79,11 @@ public sealed class Block
 {
     public string Id { get; set; } = Doc.NewId();
     public int Level { get; set; }
-    /// <summary>none, bullet or number.</summary>
+    /// <summary>none, bullet, number or check (a checkbox).</summary>
     public string Type { get; set; } = "none";
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Checked { get; set; }
+    /// <summary>1 to 3, or 0 for a normal row.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Heading { get; set; }
     public bool Collapsed { get; set; }
     public List<TextRun> Runs { get; set; } = new();
     /// <summary>Whole-row look as CSS properties, the same shape as 2.x: font-family, font-size ("18px"), color,
@@ -155,6 +174,7 @@ public static class DocFile
     {
         var bytes = File.ReadAllBytes(path);
         stamp = Stamp(bytes);
+        if (TextImport.Is(path)) return TextImport.Read(bytes, path);
         using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, true);
         return Parse(reader.ReadToEnd());
     }
@@ -254,8 +274,13 @@ public static class DocFile
         {
             if (string.IsNullOrEmpty(b.Id) || !ids.Add(b.Id)) ids.Add(b.Id = Doc.NewId());
             b.Level = Math.Clamp(b.Level, 0, 20);
-            if (b.Type is not ("bullet" or "number")) b.Type = "none";
-            b.Runs = b.Html != null && (b.Runs == null || b.Runs.Count == 0) ? Html.ToRuns(b.Html) : TextRun.Merge(b.Runs ?? new());
+            if (b.Type is not ("bullet" or "number" or "check")) b.Type = "none";
+            if (b.Type != "check") b.Checked = false;
+            b.Heading = Math.Clamp(b.Heading, 0, 3);
+            var runs = b.Html != null && (b.Runs == null || b.Runs.Count == 0) ? Html.ToRuns(b.Html) : b.Runs ?? new();
+            runs = runs.Where(r => r != null).ToList();
+            runs.ForEach(r => r.Clean());
+            b.Runs = TextRun.Merge(runs);
             b.Html = null;
             if (b.RowStyle != null)
             {

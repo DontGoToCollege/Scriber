@@ -19,7 +19,7 @@ static class Theme
         ("FindBg", "#FFFBEB", "#29251A"), ("ResolvedBg", "#F0FDF4", "#1B2A23"), ("OpenBadgeBg", "#FEF3C7", "#453719"),
         ("OpenBadgeFg", "#92400E", "#FCD34D"), ("DoneBadgeBg", "#DCFCE7", "#193A28"), ("DoneBadgeFg", "#166534", "#86EFAC"),
         ("Toast", "#172033", "#3A4353"), ("ToastLink", "#93C5FD", "#BFDBFE"), ("Guide", "#E3E8EF", "#2F3643"),
-        ("Scrim", "#660F172A", "#99000000"), ("Thumb", "#CBD5E1", "#465063"),
+        ("Scrim", "#660F172A", "#99000000"), ("Thumb", "#CBD5E1", "#465063"), ("FindMark", "#66FACC15", "#40FACC15"),
     };
 
     public static void Apply(bool dark)
@@ -57,6 +57,35 @@ static class Theme
         var seen = Scriber.Hex.Of(b.Color);
         if (Dark)
             foreach (var (document, shown) in Inks)
+                if (Scriber.Hex.Of(shown.Color) == seen) return document;
+        return seen;
+    }
+
+    static readonly Dictionary<string, SolidColorBrush> Papers = new();
+    static readonly Dictionary<SolidColorBrush, string> PaperStands = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The same for a highlight behind text: itself in light mode, darkened in dark mode so light text stays
+    /// readable on it.</summary>
+    public static SolidColorBrush Paper(string hex)
+    {
+        if (!Dark) return MainWindow.Br(hex);
+        var color = Scriber.Hex.Parse(hex) ?? RichText.DefaultHighlight;
+        if (Papers.TryGetValue(color, out var b)) return b;
+        var c = MainWindow.Br(color).Color;
+        b = new SolidColorBrush(Color.FromRgb((byte)(c.R * 0.42), (byte)(c.G * 0.42), (byte)(c.B * 0.42)));
+        b.Freeze();
+        PaperStands[b] = color;
+        return Papers[color] = b;
+    }
+
+    /// <summary>The highlight color a text box's background brush means; null for none.</summary>
+    public static string? DocumentPaper(Brush? brush)
+    {
+        if (brush is not SolidColorBrush b || b.Color.A == 0) return null;
+        if (PaperStands.TryGetValue(b, out var color)) return color;
+        var seen = Scriber.Hex.Of(b.Color);
+        if (Dark)
+            foreach (var (document, shown) in Papers)
                 if (Scriber.Hex.Of(shown.Color) == seen) return document;
         return seen;
     }

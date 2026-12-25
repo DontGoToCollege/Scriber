@@ -111,11 +111,27 @@ public partial class MainWindow
                     Find.ShowFind();
                     e.Handled = true;
                     return;
+                case Key.H when !shift:
+                    Find.ShowReplace();
+                    e.Handled = true;
+                    return;
                 case Key.A when shift && !inTextBox:
                     SelectAllRows();
                     e.Handled = true;
                     return;
             }
+        }
+        if (key == Key.F3 && !alt)
+        {
+            Find.Again(shift ? -1 : 1);
+            e.Handled = true;
+            return;
+        }
+        if (focus == ReplaceBox && key == Key.Enter)
+        {
+            Find.ReplaceOne();
+            e.Handled = true;
+            return;
         }
         if (focus == FindBox)
         {
@@ -167,6 +183,12 @@ public partial class MainWindow
         bool rowsFocused = row == null && _selected.Count > 0;
         bool rowMode = many || rowsFocused; // rows are selected, not text
         int dir = key == Key.Up ? -1 : key == Key.Down ? 1 : 0;
+
+        if (Rich.OnKey(key, mods, row != null || rowMode))
+        {
+            e.Handled = true;
+            return;
+        }
 
         // rows: copy and cut (also the row being typed in when no text is selected), paste over, duplicate
         if (ctrl && !alt && !shift && key is Key.C or Key.X && (rowMode || (row != null && row.Box.Selection.IsEmpty)))

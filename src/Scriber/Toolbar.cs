@@ -41,7 +41,7 @@ public partial class MainWindow
         m.Items.Add(new Separator());
         m.Items.Add(Item("Merge a review copy…", null, MergeDialog));
         m.Items.Add(new Separator());
-        m.Items.Add(Item("Export as text…", null, ExportTextDialog));
+        m.Items.Add(ExportMenu(Item));
         m.Items.Add(Item("Print or save as PDF…", null, PrintOutline));
         m.Items.Add(new Separator());
         FileType.AddMenuItems(m, Item);

@@ -27,6 +27,8 @@ public partial class MainWindow : Window
     internal readonly ReviewPanel Review;
     internal readonly Finder Find;
     internal readonly Formatting Format;
+    internal readonly RichText Rich;
+    internal readonly ColorChoices ColorChoices;
     internal readonly ViewOptions Look;
     internal readonly CheatSheet Sheet;
     bool _statusError;
@@ -39,8 +41,18 @@ public partial class MainWindow : Window
 
     internal enum Caret { End, Start, Keep }
 
-    internal static readonly string[] Fonts = { "Segoe UI", "Arial", "Calibri", "Times New Roman", "Georgia", "Consolas" };
-    internal static readonly int[] Sizes = { 12, 14, 16, 18, 20, 24, 28, 32 };
+    // common Windows fonts, so a reviewer's PC is likely to have them too
+    internal static readonly string[] Fonts = Installed("Segoe UI", "Arial", "Arial Black", "Bahnschrift", "Book Antiqua", "Calibri", "Cambria",
+        "Candara", "Century Gothic", "Comic Sans MS", "Consolas", "Constantia", "Corbel", "Courier New", "Franklin Gothic Medium", "Garamond",
+        "Georgia", "Impact", "Lucida Console", "Lucida Sans Unicode", "Palatino Linotype", "Segoe Print", "Segoe Script", "Tahoma",
+        "Times New Roman", "Trebuchet MS", "Verdana");
+    internal static readonly int[] Sizes = { 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 32, 36, 48, 72 };
+
+    static string[] Installed(params string[] names)
+    {
+        var here = System.Windows.Media.Fonts.SystemFontFamilies.Select(f => f.Source).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return names.Where(here.Contains).ToArray();
+    }
     static readonly string[] TextColors =
     {
         "#000000", "#404040", "#7F7F7F", "#BFBFBF", "#FFFFFF", "#C00000", "#FF0000", "#F4B183", "#ED7D31",
@@ -61,6 +73,8 @@ public partial class MainWindow : Window
         Look = new(this);
         Sheet = new(this);
         Format = new(this);
+        Rich = new(this);
+        ColorChoices = new(this);
         Find = new(this);
         new OnScreen(this).Wire();
         if (!smoke) WindowFrame.ApplyPlacement(this, _settings);
@@ -100,6 +114,8 @@ public partial class MainWindow : Window
                 });
         };
         WireToolbar();
+        Rich.WireToolbar();
+        ColorChoices.Wire();
         WireOutline();
         WireClipboard();
         Review = new(this);

@@ -40,7 +40,7 @@ static class RowText
         doc.FontStyle = st.Italic ? FontStyles.Italic : FontStyles.Normal;
         doc.Foreground = Theme.Ink(st.Color);
         var p = new Paragraph { Margin = new Thickness(0) };
-        p.Inlines.AddRange(Inlines(v.B, st, Theme.Ink));
+        p.Inlines.AddRange(Inlines(v.B, st, Theme.Ink, Theme.Paper));
         if (p.Inlines.Count == 0 && st.Underline) p.Inlines.Add(new Run("") { TextDecorations = TextDecorations.Underline });
         doc.Blocks.Clear();
         doc.Blocks.Add(p);
@@ -58,13 +58,13 @@ static class RowText
         t.FontStyle = st.Italic ? FontStyles.Italic : FontStyles.Normal;
         t.Foreground = Theme.Ink(st.Color);
         t.Inlines.Clear();
-        t.Inlines.AddRange(Inlines(v.B, st, Theme.Ink));
+        t.Inlines.AddRange(Inlines(v.B, st, Theme.Ink, Theme.Paper));
         if (v.B.Runs.Count == 0) t.Inlines.Add(new Run(" ")); // an empty row is still a line tall
     }
 
     /// <summary>A row's runs as WPF inlines ("\n" becomes a line break). Underline can't be inherited, so the row's
     /// underline is set on each run.</summary>
-    public static IEnumerable<Inline> Inlines(Block b, RowFmt st, Func<string, Brush> ink)
+    public static IEnumerable<Inline> Inlines(Block b, RowFmt st, Func<string, Brush> ink, Func<string, Brush> paper)
     {
         foreach (var r in b.Runs)
         {
@@ -79,7 +79,7 @@ static class RowText
                 if (r.Font != null) run.FontFamily = new FontFamily(r.Font);
                 if (r.Size is double s) run.FontSize = s;
                 if (r.Color != null) run.Foreground = ink(r.Color);
-                if (r.Underline ?? st.Underline) run.TextDecorations = TextDecorations.Underline;
+                RichText.Decorate(run, r, st, ink, paper);
                 yield return run;
             }
         }
@@ -117,20 +117,17 @@ static class RowText
             var font = Html.FirstFamily(r.FontFamily.Source) ?? st.Font;
             double size = Math.Round(r.FontSize * 2) / 2;
             var color = Theme.DocumentColor(r.Foreground) ?? st.Color; // never a dark-mode shade
-            bool underline = false;
-            for (DependencyObject? d = r; d is TextElement t; d = t.Parent)
-                if ((t is Inline i ? i.TextDecorations : (t as Paragraph)?.TextDecorations) is { } deco &&
-                    deco.Any(x => x.Location == TextDecorationLocation.Underline)) underline = true;
-            return new TextRun
+            var run = new TextRun
             {
                 Text = r.Text,
                 Bold = bold != st.Bold ? bold : null,
                 Italic = italic != st.Italic ? italic : null,
-                Underline = underline != st.Underline ? underline : null,
                 Font = !string.Equals(font, st.Font, StringComparison.OrdinalIgnoreCase) ? font : null,
                 Size = Math.Abs(size - st.Size) > 0.1 ? size : null,
                 Color = color != st.Color ? color : null,
             };
+            RichText.ReadExtras(r, run, st);
+            return run;
         }
     }
 
@@ -144,7 +141,7 @@ static class RowText
         var (_, picked) = TextRun.Split(head, CharOffset(doc, sel.Start));
         var st = RowFmt.Of(v.B);
         var p = new Paragraph();
-        p.Inlines.AddRange(Inlines(new Block { Runs = picked, RowStyle = v.B.RowStyle }, st, Br));
+        p.Inlines.AddRange(Inlines(new Block { Runs = picked, RowStyle = v.B.RowStyle }, st, Br, Br));
         var copy = new FlowDocument(p)
         {
             FontFamily = doc.FontFamily, FontSize = st.Size, FontWeight = doc.FontWeight, FontStyle = doc.FontStyle, Foreground = Br(st.Color), TextAlignment = doc.TextAlignment,

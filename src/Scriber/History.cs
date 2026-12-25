@@ -96,7 +96,7 @@ static class History
         foreach (var b in after.Blocks)
         {
             if (!old.TryGetValue(b.Id, out var o)) return (b.Id, -1);
-            if (o.b.Level != b.Level || o.b.Type != b.Type || !MainWindow.SameText(o.b, b)) return (b.Id, CaretAfter(o.b, b));
+            if (o.b.Level != b.Level || o.b.Type != b.Type || o.b.Checked != b.Checked || !MainWindow.SameText(o.b, b)) return (b.Id, CaretAfter(o.b, b));
         }
         if (before.Blocks.Count > after.Blocks.Count)
         {

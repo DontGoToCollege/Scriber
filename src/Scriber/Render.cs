@@ -33,6 +33,7 @@ public partial class MainWindow
         box.IsInactiveSelectionHighlightEnabled = true; // drops are the outline's (Clip.cs), not the box's
         box.FocusVisualStyle = null;
         KeepToStoredFormatting(box);
+        Rich.Wire(box);
         box.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
         box.Document = new FlowDocument { PagePadding = new Thickness(0) };
         box.TextChanged += (_, _) =>
@@ -196,7 +197,7 @@ public partial class MainWindow
     }
 
     internal static bool SameText(Block a, Block b) =>
-        a.Runs.Count == b.Runs.Count && a.Runs.Zip(b.Runs).All(x => x.First.Text == x.Second.Text && x.First.SameFormat(x.Second)) &&
+        a.Heading == b.Heading && a.Runs.Count == b.Runs.Count && a.Runs.Zip(b.Runs).All(x => x.First.Text == x.Second.Text && x.First.SameFormat(x.Second)) &&
         (a.RowStyle?.Count ?? 0) == (b.RowStyle?.Count ?? 0) &&
         (a.RowStyle?.All(kv => b.RowStyle?.GetValueOrDefault(kv.Key) == kv.Value) ?? true);
 
@@ -211,7 +212,10 @@ public partial class MainWindow
         v.Guides.Level = b.Level;
         v.Fold.Content = b.Collapsed ? "\uE76C" : "\uE70D";
         v.Fold.Visibility = kids ? Visibility.Visible : Visibility.Hidden;
-        v.Marker.Text = b.Type == "bullet" ? "•" : b.Type == "number" ? number + "." : "";
+        v.Marker.Text = b.Type == "bullet" ? "•" : b.Type == "number" ? number + "." : b.Type == "check" ? (b.Checked ? "☑" : "☐") : "";
+        v.Marker.Cursor = b.Type == "check" ? System.Windows.Input.Cursors.Hand : null;
+        v.Marker.ToolTip = b.Type == "check" ? "Tick (Ctrl+Enter)" : null;
+        v.Marker.Background = b.Type == "check" ? Brushes.Transparent : null; // the whole box takes the click
         if (v.Shown == (open, done)) return;
         v.Shown = (open, done);
         v.Badges.Children.Clear();

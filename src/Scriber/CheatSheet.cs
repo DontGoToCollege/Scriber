@@ -29,11 +29,13 @@ sealed class CheatSheet(MainWindow w)
         ("Text", new[]
         {
             ("Ctrl+B / I / U", "Bold, italic, underline"), ("Ctrl+Alt+C, then 1", "Black text"), ("Ctrl+Alt+C, then 2", "Last text color"),
+            ("Ctrl+Shift+X / Ctrl+Shift+H", "Strikethrough / highlight"), ("Ctrl+K, Ctrl+click", "Add or edit a link, open it"),
+            ("Ctrl+Alt+1, 2, 3 / 0", "Heading / normal row"), ("Ctrl+Enter, click the box", "Checkbox: add, tick, untick"),
             ("Ctrl+Shift+V", "Paste as plain text"),
         }),
         ("Review and find", new[]
         {
-            ("Double-click", "Comment on the row"), ("Esc", "Close or deselect, else show or hide Review"), ("Ctrl+F", "Find"),
+            ("Double-click", "Comment on the row"), ("Esc", "Close or deselect, else show or hide Review"), ("Ctrl+F / Ctrl+H", "Find / replace"), ("F3 / Shift+F3", "Next / previous match"),
         }),
         ("Files and view", new[]
         {

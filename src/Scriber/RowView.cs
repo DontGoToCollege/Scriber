@@ -102,11 +102,12 @@ sealed record RowFmt(string Font, double Size, string Color, bool Bold, bool Ita
     {
         string? G(string k) => b.RowStyle != null && b.RowStyle.TryGetValue(k, out var v) ? v.Trim().ToLowerInvariant() : null;
         var weight = G("font-weight");
+        var (size, heading) = b.Heading switch { 1 => (28.0, true), 2 => (22.0, true), 3 => (18.0, true), _ => (DefaultSize, false) };
         return new(
             Html.FirstFamily(b.RowStyle?.GetValueOrDefault("font-family")) ?? DefaultFont,
-            Html.ParseSize(G("font-size")) ?? DefaultSize,
+            Html.ParseSize(G("font-size")) ?? size,
             Hex.Parse(G("color")) ?? Ink,
-            weight is "bold" or "bolder" || (int.TryParse(weight, out var w) && w >= 600),
+            weight == null ? heading : weight is "bold" or "bolder" || (int.TryParse(weight, out var w) && w >= 600),
             G("font-style") is "italic" or "oblique",
             G("text-decoration")?.Contains("underline") == true);
     }

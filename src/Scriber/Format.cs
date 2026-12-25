@@ -19,6 +19,11 @@ sealed class Formatting(MainWindow w)
     /// <summary>Bold, italic or underline: the selected text if there is some, otherwise whole rows (toggled).</summary>
     public void Exec(string cmd)
     {
+        if (cmd == "underline" && HasTextSelection(out _))
+        {
+            w.Rich.Underline(); // on the runs, so a strikethrough on the same words stays
+            return;
+        }
         if (HasTextSelection(out var v))
         {
             var sel = v.Box.Selection;
@@ -28,21 +33,16 @@ sealed class Formatting(MainWindow w)
                     FormatSelection(TextElement.FontWeightProperty,
                         sel.GetPropertyValue(TextElement.FontWeightProperty) is FontWeight w && w.ToOpenTypeWeight() >= 600 ? FontWeights.Normal : FontWeights.Bold);
                     break;
-                case "italic":
+                default:
                     FormatSelection(TextElement.FontStyleProperty,
                         sel.GetPropertyValue(TextElement.FontStyleProperty) is FontStyle s && s != FontStyles.Normal ? FontStyles.Normal : FontStyles.Italic);
-                    break;
-                default:
-                    FormatSelection(Inline.TextDecorationsProperty,
-                        sel.GetPropertyValue(Inline.TextDecorationsProperty) is TextDecorationCollection d &&
-                        d.Any(x => x.Location == TextDecorationLocation.Underline) ? new TextDecorationCollection() : TextDecorations.Underline);
                     break;
             }
             return;
         }
         var (prop, on) = cmd switch { "bold" => ("font-weight", "700"), "italic" => ("font-style", "italic"), _ => ("text-decoration", "underline") };
         var rows = w.TargetRows();
-        bool off = rows.Count > 0 && rows.All(b => b.RowStyle?.GetValueOrDefault(prop) == on);
+        bool off = rows.Count > 0 && rows.All(b => RowFmt.Of(b) is var f && (cmd == "bold" ? f.Bold : cmd == "italic" ? f.Italic : f.Underline));
         Action<TextRun> strip = cmd switch
         {
             "bold" => r => r.Bold = null,
@@ -88,8 +88,10 @@ sealed class Formatting(MainWindow w)
         w.Mark();
         foreach (var b in rows)
         {
-            if (css == null) b.RowStyle?.Remove(prop);
-            else (b.RowStyle ??= new())[prop] = css;
+            // a heading is bold by itself, so taking bold off has to be written down
+            var value = css ?? (prop == "font-weight" && b.Heading > 0 ? "400" : null);
+            if (value == null) b.RowStyle?.Remove(prop);
+            else (b.RowStyle ??= new())[prop] = value;
             if (b.RowStyle?.Count == 0) b.RowStyle = null;
             b.Runs = TextRun.Merge(b.Runs.Select(r =>
             {

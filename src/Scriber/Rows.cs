@@ -44,7 +44,7 @@ public partial class MainWindow
         var rest = TextRun.Merge(after);
         var nb = new Block
         {
-            Level = v.B.Level, Type = v.B.Type, Runs = rest,
+            Level = v.B.Level, Type = v.B.Type, Runs = rest, Heading = rest.Count > 0 ? v.B.Heading : 0,
             RowStyle = rest.Count > 0 && v.B.RowStyle != null ? new(v.B.RowStyle) : null,
         };
         int at = i + 1;

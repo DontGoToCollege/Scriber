@@ -61,6 +61,17 @@
                 <Button x:Name="ItalicButton" Style="{StaticResource Glyph}" Content="&#xE8DB;" ToolTip="Italic (Ctrl+I)" AutomationProperties.Name="Italic" />
                 <Button x:Name="UnderlineButton" Style="{StaticResource Glyph}" Content="&#xE8DC;" ToolTip="Underline (Ctrl+U)"
                         AutomationProperties.Name="Underline" />
+                <Button x:Name="StrikeButton" Style="{StaticResource Tool}" ToolTip="Strikethrough (Ctrl+Shift+X)" AutomationProperties.Name="Strikethrough">
+                    <TextBlock Text="abc" TextDecorations="Strikethrough" FontSize="13" />
+                </Button>
+                <Button x:Name="HighlightButton" Style="{StaticResource Glyph}" Content="&#xE7E6;" ToolTip="Highlight (Ctrl+Shift+H)"
+                        AutomationProperties.Name="Highlight" />
+                <Button x:Name="LinkButton" Style="{StaticResource Glyph}" Content="&#xE71B;" ToolTip="Link (Ctrl+K, Ctrl+click opens)"
+                        AutomationProperties.Name="Link" />
+                <Button x:Name="HeadingButton" Style="{StaticResource Tool}" ToolTip="Heading (Ctrl+Alt+1 to 3, 0 for normal)"
+                        AutomationProperties.Name="Heading">
+                    <TextBlock Text="H" FontWeight="Bold" FontSize="14" />
+                </Button>
                 <Border Style="{StaticResource Sep}" />
                 <ComboBox x:Name="FontBox" Width="140" ToolTip="Font" AutomationProperties.Name="Font" />
                 <ComboBox x:Name="SizeBox" Width="62" ToolTip="Font size" AutomationProperties.Name="Font size" />
@@ -77,7 +88,10 @@
                 <Popup x:Name="ColorPopup" PlacementTarget="{Binding ElementName=ColorMenu}" Placement="Bottom" StaysOpen="False"
                        AllowsTransparency="True">
                     <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="8" Padding="6">
-                        <UniformGrid x:Name="ColorGrid" Columns="6" />
+                        <StackPanel>
+                            <UniformGrid x:Name="ColorGrid" Columns="6" />
+                            <StackPanel x:Name="ColorMore" Margin="0,6,0,0" />
+                        </StackPanel>
                     </Border>
                 </Popup>
                 <Border Style="{StaticResource Sep}" />
@@ -88,6 +102,8 @@
                               Data="M6,2.5 H15 M6,7 H15 M6,11.5 H15 M1.5,1 H2.5 V4.5 M0.8,6 H3 V7.2 L0.8,8.8 H3.2 M0.8,10.2 H3 V13 H0.8 M1.4,11.6 H3" />
                     </Grid>
                 </Button>
+                <Button x:Name="CheckRowButton" Style="{StaticResource Glyph}" Content="&#xE73A;" ToolTip="Checkbox row (Ctrl+Enter ticks)"
+                        AutomationProperties.Name="Checkbox row" />
                 <Button x:Name="OutdentButton" Style="{StaticResource Glyph}" Content="&#xE290;" ToolTip="Outdent (Shift+Tab, Alt+←)"
                         AutomationProperties.Name="Outdent" />
                 <Button x:Name="IndentButton" Style="{StaticResource Glyph}" Content="&#xE291;" ToolTip="Indent (Tab, Alt+→)" AutomationProperties.Name="Indent" />
@@ -138,6 +154,7 @@
         <!-- Find bar (Ctrl+F) -->
         <Border x:Name="FindBar" Grid.Row="2" Background="{DynamicResource FindBg}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1"
                 Padding="14,6" Visibility="Collapsed">
+            <StackPanel>
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="&#xE721;" FontFamily="{StaticResource Icons}" VerticalAlignment="Center" Margin="0,0,9,0" />
                 <TextBox x:Name="FindBox" Width="260" AutomationProperties.Name="Find" />
@@ -148,6 +165,12 @@
                 <TextBlock x:Name="FindCount" VerticalAlignment="Center" Margin="8,0" Foreground="{DynamicResource Muted}" />
                 <Button x:Name="FindClose" Style="{StaticResource Glyph}" Content="&#xE711;" FontSize="11" ToolTip="Close (Esc)"
                         AutomationProperties.Name="Close find" />
+            </StackPanel>
+            <StackPanel x:Name="ReplaceLine" Orientation="Horizontal" Margin="23,6,0,0" Visibility="Collapsed">
+                <TextBox x:Name="ReplaceBox" Width="260" Margin="0,0,8,0" ToolTip="Replace with" AutomationProperties.Name="Replace with" />
+                <Button x:Name="ReplaceOneButton" Style="{StaticResource Small}" Content="Replace" />
+                <Button x:Name="ReplaceAllButton" Style="{StaticResource Small}" Content="Replace all" ToolTip="Every match in the rows, one undo step" />
+            </StackPanel>
             </StackPanel>
         </Border>
 

@@ -87,6 +87,15 @@ public partial class MainWindow
         }
         if (Within(src, v.Fold) || Within(src, v.Handle) || Within(src, v.Badges)) return;
         bool inBox = Within(src, v.Box);
+        bool tick = v.B.Type == "check" && Within(src, v.Marker);
+        if (tick || (inBox && mods == ModifierKeys.Control && RichText.OpenAt(v.Box, e.GetPosition(v.Box))))
+        {
+            e.Handled = true;
+            if (!tick) return;
+            FocusRow(v.B.Id);
+            Rich.Tick();
+            return;
+        }
         if (inBox && e.ClickCount == 2)
         {
             e.Handled = true;

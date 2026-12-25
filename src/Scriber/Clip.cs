@@ -84,7 +84,7 @@ public partial class MainWindow
         if (rows.Count == 0) return;
         var clones = rows.Select(b => new Block
         {
-            Level = b.Level, Type = b.Type, Collapsed = b.Collapsed, Runs = b.Runs.Select(r => r.With(r.Text)).ToList(),
+            Level = b.Level, Type = b.Type, Checked = b.Checked, Heading = b.Heading, Collapsed = b.Collapsed, Runs = b.Runs.Select(r => r.With(r.Text)).ToList(),
             RowStyle = b.RowStyle == null ? null : new(b.RowStyle),
         }).ToList();
         Mark();
@@ -114,6 +114,7 @@ public partial class MainWindow
         {
             b.Runs = TextRun.Merge(b.Runs.Select(r => new TextRun { Text = r.Text }));
             b.RowStyle = null;
+            b.Heading = 0;
             if (_views.TryGetValue(b.Id, out var v)) LoadBox(v);
         }
         Commit();
@@ -166,6 +167,7 @@ public partial class MainWindow
         InsertPasted(v, items.Select(x => new Block
         {
             Level = Math.Min(20, v.B.Level + x.Level), Type = plainOnly && x.Type == "none" ? v.B.Type : x.Type, Runs = TextRun.Merge(x.Runs),
+            Checked = x.Checked, Heading = plainOnly ? 0 : x.Heading,
         }).ToList(), null);
 
     void InsertPasted(RowView v, List<Block> created, List<Comment>? comments)
@@ -193,7 +195,7 @@ public partial class MainWindow
             b.Runs = TextRun.Merge(before);
             LoadBox(v);
             if (hasAfter)
-                created.Add(new Block { Level = b.Level, Type = b.Type, Runs = TextRun.Merge(after), RowStyle = b.RowStyle == null ? null : new(b.RowStyle) });
+                created.Add(new Block { Level = b.Level, Type = b.Type, Heading = b.Heading, Runs = TextRun.Merge(after), RowStyle = b.RowStyle == null ? null : new(b.RowStyle) });
             // like Enter: under an open row they become its first children, and a folded one keeps its branch
             int at = i + 1;
             if (HasKids(i))
