@@ -16,6 +16,13 @@ Faster on long outlines, and rows behave more like text.
 - Fewer pop-up messages. `Esc` closes Find or drops a selection of rows before it shows or hides Review.
 - `Ctrl+Shift+L` no longer erases a row's text, and the other hidden text box shortcuts (alignment, spacing and the
   like) are off. `Ctrl+Shift+N` no longer starts a new outline.
+- Rows hidden in a folded branch can no longer be deleted by accident: folding, `Backspace`, `Tab`, dropping and pasting
+  always leave you on a row you can see.
+- After dragging rows by their handle, `Delete` and `Backspace` act on the dragged rows, and `Shift+↑` / `Shift+↓`
+  select from where they landed.
+- Pasting several rows at the end of a row no longer takes the rows under it away from it.
+- A half-typed comment goes back to its row when you undo a join, and a comment can't be posted to a deleted row.
+- Removing a row together with one deeper under it no longer leaves a gap in the levels.
 
 ## 3.1.0 (2026-11-20)
 

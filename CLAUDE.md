@@ -8,7 +8,7 @@ Code map (`src\Scriber`, each file's `/// <summary>` says more):
   and moves, plain logic), `History.cs` (what undo keeps: only what each step changed), `Html.cs` (reads old rows and pasted HTML), `RowClipboard.cs`, `Export.cs` (text and print), `RowText.cs` (runs to
   text box and back), `RowView.cs`, `WindowFrame.cs`, `Settings.cs`, `PortablePaths.cs`.
 - Classes of their own, given the window: `Review.cs` (`ReviewPanel`), `Finder` in `Find.cs`, `Formatting` in `Format.cs`,
-  `RowJoin.cs` (Backspace/Delete at a row's edge), `CaretMover.cs` (arrows across rows), `OnScreen.cs` (full text boxes
+  `RowJoin.cs` (Backspace/Delete at a row's edge), `CaretMover.cs` (arrows across rows), `UndoNote.cs` (the note with Undo), `OnScreen.cs` (full text boxes
   only for rows in view: loops over `_views` use `MadeBox`, since `Box` makes one).
 - `MainWindow` partials: `MainWindow.xaml.cs` (shared state, start-up), `Rows.cs` (add, split, indent, delete, move),
   `Render.cs` (drawing rows), `Selection.cs`, `Mouse.cs` (click, drag, drop), `Keys.cs`, `Clip.cs` (copy, paste),
@@ -16,7 +16,7 @@ Code map (`src\Scriber`, each file's `/// <summary>` says more):
 - Self-check, its own class `SelfTest`: `Smoke.cs`, plus one `Smoke.<Area>.cs` per area (Rows, Keys, Speed, Files, Ui,
   Review, Find, Text, Nav); add an area's checks there, each starting from its own document. It reaches the window
   through `w.`, so a member it checks must be `internal`.
-- Keep `MainWindow` under 2000 lines in all (about 1990 now): a new job gets a class of its own.
+- Keep `MainWindow` under 2000 lines in all (about 1965 now): a new job gets a class of its own.
 
 ## 3.0 design (native rewrite)
 

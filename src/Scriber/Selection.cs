@@ -8,6 +8,9 @@ public partial class MainWindow
 {
     internal void FocusRow(string id, Caret where = Caret.End, bool keepSelection = false)
     {
+        // never a row a fold hides: the next key would act on something that can't be seen
+        if (Index(id) is var i and >= 0 && OutlineTree.Shown(_doc.Blocks, i) is var shown && shown != i)
+            (id, where, keepSelection) = (_doc.Blocks[shown].Id, Caret.End, false);
         _active = id;
         if (!keepSelection)
         {

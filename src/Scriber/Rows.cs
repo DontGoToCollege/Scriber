@@ -74,7 +74,7 @@ public partial class MainWindow
         int lost = had - _doc.Comments.Count;
         if (lost == 0) return;
         Review.RenderReview();
-        if (!cut) ShowNote(CommentsGone(lost));
+        if (!cut) Note.Show(CommentsGone(lost));
     }
 
     static string CommentsGone(int n) => n == 1 ? "1 comment deleted with its row" : $"{n} comments deleted with their rows";
@@ -102,8 +102,9 @@ public partial class MainWindow
         if (!levels.SequenceEqual(_doc.Blocks.Select(b => b.Level)))
         {
             Mark();
+            var heads = SelectedRoots().Select(i => _doc.Blocks[i]).ToList(); // as before: one may end up inside another
             for (int i = 0; i < levels.Length; i++) _doc.Blocks[i].Level = levels[i];
-            foreach (var i in SelectedRoots()) OutlineTree.Reveal(_doc.Blocks, i); // indented into a folded row
+            foreach (var b in heads) OutlineTree.Reveal(_doc.Blocks, Index(b.Id)); // indented into a folded row
             Commit();
             RenderRows();
         }
@@ -153,14 +154,17 @@ public partial class MainWindow
     {
         var plan = OutlineTree.PlanMove(_doc.Blocks, _selected, target, after, sideways);
         if (plan == null || plan.SequenceEqual(_doc.Blocks.Select(b => (b, b.Level)))) return;
-        var moved = SelectedRoots().SelectMany(r => _doc.Blocks.GetRange(r, End(r) - r)).ToList();
+        var roots = SelectedRoots();
+        var heads = roots.Select(r => _doc.Blocks[r]).ToList(); // as before: one may end up inside another
+        var moved = roots.SelectMany(r => _doc.Blocks.GetRange(r, End(r) - r)).ToList();
         Mark();
         foreach (var (b, level) in plan) b.Level = level;
         _doc.Blocks = plan.Select(x => x.Row).ToList();
         _selected.Clear();
         foreach (var b in moved) _selected.Add(b.Id);
         _active = moved[0].Id;
-        foreach (var i in SelectedRoots()) OutlineTree.Reveal(_doc.Blocks, i);
+        foreach (var b in heads) OutlineTree.Reveal(_doc.Blocks, Index(b.Id));
+        _anchor = Index(_active); // Shift+Up/Down starts from where the rows are now
         Commit();
         RenderRows();
     }

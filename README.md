@@ -102,7 +102,7 @@ then writes `PASS` or `FAIL` to `Scriber-Data\smoke.txt` and a picture of the wi
   `Files.cs`, `Merge.cs`, `Toolbar.cs`, `ExportDialogs.cs` (their first lines say what each does).
 - `Review.cs` the review panel; `Find.cs` find; `Format.cs` text formatting; `Export.cs` text and print; `RowText.cs`,
   `RowView.cs` and `RowClipboard.cs` a row's text, look and clipboard data; `RowJoin.cs` joining rows;
-  `CaretMover.cs` arrow keys across rows; `OnScreen.cs` work done only for rows in view; `Smoke*.cs` the self-check.
+  `CaretMover.cs` arrow keys across rows; `UndoNote.cs` the note with Undo; `OnScreen.cs` work done only for rows in view; `Smoke*.cs` the self-check.
 - `tools\tests\start-check.ps1`: checks that a built exe opens its window.
 - `tools\make-icon.ps1`: redraws `src\Scriber\app.ico`.
 

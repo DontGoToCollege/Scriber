@@ -133,6 +133,7 @@ public partial class MainWindow
             _anchor = Index(v.B.Id);
             UpdateSelectionVisuals();
         }
+        Keyboard.Focus(OutlineScroll); // keys now act on the highlighted rows, not on the row last typed in
         _dragRoots = SelectedRoots();
         foreach (var r in _dragRoots)
             for (int j = r; j < End(r); j++) _views[_doc.Blocks[j].Id].Root.Opacity = 0.38;

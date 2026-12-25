@@ -74,6 +74,7 @@ sealed class ReviewPanel(MainWindow w)
         _expandedThreads.Clear();
         _openBoxes.Clear();
         _drafts.Clear();
+        _joins.Clear();
     }
 
     public void ToggleReview()
@@ -94,14 +95,51 @@ sealed class ReviewPanel(MainWindow w)
         if (!_review && hadFocus && w._active != null) w.FocusRow(w._active, Caret.Keep, true);
     }
 
+    // what each join moved away from the row that went, so undo can give it back and redo move it again
+    sealed record Join(string To, bool Scope, bool Add, string? Draft, bool Alone, bool Out = true);
+    readonly Dictionary<string, Join> _joins = new();
+
     /// <summary>A row was joined into another: what was open or half-typed for it follows.</summary>
     public void RowJoined(string from, string to)
     {
+        var draft = _drafts.GetValueOrDefault("new:" + from);
+        _joins[from] = new(to, _scope == from, _addMode == from, string.IsNullOrEmpty(draft) ? null : draft,
+            string.IsNullOrEmpty(_drafts.GetValueOrDefault("new:" + to)));
         if (_scope == from) _scope = to;
         if (_addMode == from) _addMode = to;
         if (_expandedRows.Contains(from)) _expandedRows.Add(to);
         if (_drafts.Remove("new:" + from, out var moved))
             _drafts["new:" + to] = _drafts.GetValueOrDefault("new:" + to) is { Length: > 0 } there ? there + "\n" + moved : moved;
+    }
+
+    /// <summary>After undo or redo: a joined row that came back takes its things with it, and one that went again gives
+    /// them up again.</summary>
+    public void Restored(Doc before, Doc now)
+    {
+        foreach (var (from, j) in _joins.ToList())
+        {
+            bool was = before.Blocks.Any(b => b.Id == from), has = now.Blocks.Any(b => b.Id == from);
+            if (!was && has && j.Out) GiveBack(from, j);
+            else if (was && !has && !j.Out && now.Blocks.Any(b => b.Id == j.To)) RowJoined(from, j.To);
+        }
+    }
+
+    void GiveBack(string from, Join j)
+    {
+        _joins[from] = j with { Out = false };
+        if (j.Scope && _scope == j.To) _scope = from;
+        if (j.Add && _addMode == j.To) _addMode = from;
+        if (j.Draft == null || !_drafts.TryGetValue("new:" + j.To, out var typed)) return;
+        if (typed.EndsWith("\n" + j.Draft)) // behind the other row's own draft
+        {
+            _drafts["new:" + j.To] = typed[..^(j.Draft.Length + 1)];
+            _drafts["new:" + from] = j.Draft;
+        }
+        else if (j.Alone) // all of it is this row's, typed on since or not
+        {
+            _drafts.Remove("new:" + j.To);
+            _drafts["new:" + from] = typed;
+        }
     }
 
     public void OpenAdd(string id)
@@ -364,6 +402,11 @@ sealed class ReviewPanel(MainWindow w)
         var author = RequireName();
         var text = w.NewComment.Text.Trim();
         if (author == null || text.Length == 0 || _addMode == null) return;
+        if (w.Index(_addMode) < 0)
+        {
+            w.Toast("That row was deleted, so the comment wasn't posted"); // the text stays in the box
+            return;
+        }
         w.Mark();
         var now = DateTimeOffset.UtcNow;
         var c = new Comment { BlockId = _addMode, Author = author, Text = text, CreatedAt = now, ModifiedAt = now };

@@ -64,6 +64,8 @@ public partial class MainWindow
         change();
         Touch();
         RenderRows();
+        bool Hidden(string id) => Index(id) is var i and >= 0 && OutlineTree.Shown(_doc.Blocks, i) != i;
+        if (_active != null && _selected.Append(_active).Any(Hidden)) FocusRow(_active);
     }
 
     void Restore(Snapshot to)
@@ -81,6 +83,7 @@ public partial class MainWindow
         _selected.Clear();
         _selected.Add(_active!);
         RenderRows();
+        Review.Restored(before, _doc);
         Review.RenderReview();
         SyncViewControls();
         UpdateHistoryButtons();

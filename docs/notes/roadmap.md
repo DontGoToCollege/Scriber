@@ -37,7 +37,8 @@ ships.
 9. Autosave at least every few seconds while typing (today it waits for a 1.2 s pause, with no upper limit).
 10. Saves survive a power cut (flush before the swap; settings.json too).
 11. Say so when deleting rows also deletes their comments.
-12. Merge: warn on a different outline or changed row text; deleted threads stay deleted.
+12. Merge: warn on a different outline or changed row text; deleted threads stay deleted. A merged comment on a row
+    that has since been joined to another shows as "Deleted row".
 13. A file opened from an email attachment or zip (temp folder): ask to save it somewhere safe.
 
 ## Speed (measured headless on 3.1.0: open / new row / undo)

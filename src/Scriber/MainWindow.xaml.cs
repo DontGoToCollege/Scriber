@@ -108,7 +108,7 @@ public partial class MainWindow : Window
     internal void Toast(string text)
     {
         ToastText.Text = text;
-        HidePasteNote();
+        _note?.Hide();
         ToastBorder.Visibility = Visibility.Visible;
         _toastTimer.Stop();
         _toastTimer.Start();

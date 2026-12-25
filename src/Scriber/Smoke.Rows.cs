@@ -34,6 +34,65 @@ sealed partial class SelfTest
         w.SplitRow(v);
     }
 
+    /// <summary>Rows a fold hides must never be what the next key acts on, or be left behind by a change.</summary>
+    void CheckFolded()
+    {
+        bool Only(string text) => w._active == Row(text).Id && w._selected.SetEquals(new[] { Row(text).Id });
+        void Fold(string text) => View(text).Fold.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+        LoadRows("Top", ".Kid", ".Kid2", "");
+        Fold("Top");
+        w.FocusRow(Row("").Id);
+        w.RemoveSelected(true); // Backspace on the empty row
+        Check(Rows() == "Top .Kid .Kid2" && Only("Top"), "Backspace after a folded branch goes to the row that shows, not a hidden one");
+
+        LoadRows("Top", ".Kid", "Next");
+        w.FocusRow(Row("Kid").Id);
+        Fold("Top");
+        Check(Only("Top"), "folding over the caret's row moves to the folded row");
+
+        LoadRows("Shut", ".Hidden", "Mover"); // the first row can't move, the second tucks into it
+        Row("Shut").Collapsed = true;
+        w.RenderRows();
+        Select("Shut", "Mover");
+        w.ChangeIndent(1);
+        Check(Rows() == "Shut .Hidden .Mover" && !Row("Shut").Collapsed, "Tab never tucks a selected row out of sight");
+        LoadRows("Shut", ".Hidden", "Q", ".X", "Z");
+        Row("Shut").Collapsed = true;
+        w.RenderRows();
+        Select("Shut", "X");
+        w.MoveSelected(4, false);
+        Check(Rows() == "Q Shut .Hidden .X Z" && !Row("Shut").Collapsed, "nor does a drop");
+
+        LoadRows("A", "B", ".b", "C", "D");
+        Select("B");
+        w._anchor = 1; // as taking the handle does
+        w.MoveSelected(4, true);
+        w.ExtendRows(1);
+        Check(w._selected.SetEquals(new[] { Row("B").Id, Row("b").Id }), "Shift+Down after a drag selects from the dragged row");
+
+        LoadRows("A", ".B", "..C", "...D");
+        Select("A", "C");
+        w.RemoveSelected(true);
+        Check(Rows() == "B .D", "removing a row and its grandchild leaves no gap in levels");
+
+        // pasting several rows at the end of a row that has rows under it
+        void PasteAt(string text, int offset)
+        {
+            var v = View(text);
+            v.Box.CaretPosition = PointerAt(v.Box.Document, offset);
+            w.PasteRows(v, Html.FromPlain("x\ny"), false);
+        }
+        LoadRows("Top", ".Kid", "Next");
+        PasteAt("Top", 3);
+        Check(Rows() == "Top .x .y .Kid Next", "pasted rows become an open row's first children");
+        LoadRows("Top", ".Kid", "Next");
+        Fold("Top");
+        PasteAt("Top", 3);
+        Check(Rows() == "Top .Kid x y Next" && Row("Top").Collapsed && w._active == Row("y").Id,
+              "and go after a folded row's branch");
+    }
+
     void CheckRows()
     {
         // the text box's own list, alignment and indent commands would make things Scriber can't read back
@@ -45,6 +104,8 @@ sealed partial class SelfTest
             if (c.CanExecute(null, box)) c.Execute(null, box); // what a key press does
         Check(Rows() == "Keep my text" && box.Document.Blocks.FirstBlock is Paragraph && EditingCommands.ToggleBold.CanExecute(null, box),
               "the box's list and layout shortcuts are off, Bold still on");
+
+        CheckFolded();
 
         // Enter
         LoadRows("Top", ".Kid");

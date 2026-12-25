@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Threading;
 using static Scriber.RowText;
 
 namespace Scriber;
@@ -11,26 +10,10 @@ public partial class MainWindow
 {
     internal DataObject? _smokeClip;          // the self-check never touches the real clipboard
     bool _dragOut;                   // rows are being dragged by their handle outside the window
-    List<string> _pastedIds = new(); // rows the last paste made (for Text only)
-    DispatcherTimer? _noteTimer;
+    UndoNote? _note;
+    UndoNote Note => _note ??= new(this);
 
-    void WireClipboard()
-    {
-        _noteTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(7) };
-        _noteTimer.Tick += (_, _) => HidePasteNote();
-        PasteUndo.Click += (_, _) =>
-        {
-            HidePasteNote();
-            Undo();
-        };
-        PasteTextOnly.Click += (_, _) =>
-        {
-            HidePasteNote();
-            TextOnly(_pastedIds);
-        };
-
-        WireDrop();
-    }
+    void WireClipboard() => WireDrop();
 
     /// <summary>The selected rows with everything under them (like Delete), or the row being typed in.</summary>
     List<Block> BranchRows(out List<int> roots)
@@ -90,8 +73,7 @@ public partial class MainWindow
         });
         if (lost == 0) return;
         Review.RenderReview();
-        if (PasteNote.Visibility == Visibility.Visible) PasteNoteText.Text += " \u00B7 " + CommentsGone(lost);
-        else ShowNote(CommentsGone(lost));
+        Note.Add(CommentsGone(lost));
     }
 
     /// <summary>Ctrl+D: a copy of the selected rows (and what's under them) right below them.</summary>
@@ -120,30 +102,6 @@ public partial class MainWindow
             if (!_smoke) Keyboard.Focus(OutlineScroll);
             UpdateSelectionVisuals();
         }
-    }
-
-    void ShowPasteNote(List<Block> rows)
-    {
-        _pastedIds = rows.Select(b => b.Id).ToList();
-        ShowNote($"{rows.Count} row{S(rows.Count)} pasted",
-            rows.Any(b => b.RowStyle != null || b.Runs.Any(r => !r.SameFormat(new TextRun()))));
-    }
-
-    /// <summary>The note with an Undo button, after a paste or a delete that took comments.</summary>
-    void ShowNote(string text, bool textOnly = false)
-    {
-        ToastBorder.Visibility = Visibility.Collapsed;
-        PasteNoteText.Text = text;
-        PasteTextOnly.Visibility = textOnly ? Visibility.Visible : Visibility.Collapsed;
-        PasteNote.Visibility = Visibility.Visible;
-        _noteTimer?.Stop();
-        _noteTimer?.Start();
-    }
-
-    void HidePasteNote()
-    {
-        _noteTimer?.Stop();
-        PasteNote.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>Drops bold, colors, fonts and sizes from the given rows, keeping their text, levels and bullets.</summary>
@@ -236,7 +194,14 @@ public partial class MainWindow
             LoadBox(v);
             if (hasAfter)
                 created.Add(new Block { Level = b.Level, Type = b.Type, Runs = TextRun.Merge(after), RowStyle = b.RowStyle == null ? null : new(b.RowStyle) });
-            _doc.Blocks.InsertRange(i + 1, created);
+            // like Enter: under an open row they become its first children, and a folded one keeps its branch
+            int at = i + 1;
+            if (HasKids(i))
+            {
+                if (b.Collapsed) at = End(i);
+                else foreach (var c in created) c.Level = Math.Min(20, c.Level + 1);
+            }
+            _doc.Blocks.InsertRange(at, created);
         }
         _selected.Clear();
         foreach (var c in created.Take(pasted)) _selected.Add(c.Id);
@@ -244,6 +209,6 @@ public partial class MainWindow
         RenderRows();
         if (comments is { Count: > 0 }) Review.RenderReview();
         FocusRow(created[pasted - 1].Id, Caret.End, true);
-        ShowPasteNote(pastedRows);
+        Note.Pasted(pastedRows);
     }
 }

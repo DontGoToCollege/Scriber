@@ -18,6 +18,20 @@ static class OutlineTree
 
     public static bool HasKids(List<Block> blocks, int i) => i + 1 < blocks.Count && blocks[i + 1].Level > blocks[i].Level;
 
+    /// <summary>The row itself or, when it is folded away, the folded row that hides it.</summary>
+    public static int Shown(List<Block> blocks, int row)
+    {
+        int shown = 0;
+        int? cut = null; // level of the folded row whose children are hidden
+        for (int k = 0; k <= row; k++)
+        {
+            if (cut is int c && blocks[k].Level > c) continue;
+            cut = blocks[k].Collapsed ? blocks[k].Level : null;
+            shown = k;
+        }
+        return shown;
+    }
+
     /// <summary>Of the given rows, those that aren't inside another of them, in order.</summary>
     public static List<int> Roots(List<Block> blocks, IEnumerable<string> ids)
     {
@@ -159,15 +173,22 @@ static class OutlineTree
             {
                 first = Math.Min(first, i);
                 int j = i + 1;
+                var cut = new Stack<int>(); // levels of the removed rows above the one looked at
+                cut.Push(b.Level);
                 for (; j < old.Count && old[j].Level > b.Level; j++)
                 {
+                    while (old[j].Level <= cut.Peek()) cut.Pop();
                     if (preserveChildren && !sel.Contains(old[j].Id))
                     {
-                        old[j].Level = Math.Max(b.Level, old[j].Level - 1);
+                        old[j].Level = Math.Max(b.Level, old[j].Level - cut.Count); // up once for each
                         output.Add(old[j]);
                         focusChild ??= old[j].Id;
                     }
-                    else removed.Add(old[j].Id);
+                    else
+                    {
+                        removed.Add(old[j].Id);
+                        if (sel.Contains(old[j].Id)) cut.Push(old[j].Level);
+                    }
                 }
                 i = j - 1;
                 continue;
