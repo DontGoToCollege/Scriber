@@ -20,6 +20,158 @@ sealed partial class SelfTest
         CheckTemporary(dir);
         CheckFileType(dir);
         CheckTestCopy(dir);
+        CheckKeeping(dir);
+        CheckLocks(dir);
+    }
+
+    /// <summary>A window handle that is never shown: only a holder with one counts as a window to bring forward.</summary>
+    static void GiveWindow(params Instances[] copies)
+    {
+        var handle = new System.Windows.Interop.WindowInteropHelper(new Window { ShowActivated = false }).EnsureHandle();
+        foreach (var copy in copies) copy.SetWindow(handle);
+    }
+
+    void Retype(string text)
+    {
+        w._doc.Blocks[0].Runs = DocOf(text).Blocks[0].Runs;
+        w.Touch();
+    }
+
+    bool KeptAsBackup(string file, string text) => w._backups.For(file).Any(e => TextOf(e.Path) == text);
+
+    // nothing the owner typed or saved goes without a copy
+    void CheckKeeping(string dir)
+    {
+        var fresh = Path.Combine(dir, "brand new.scriber");
+        var second = Path.Combine(dir, "brand new 2.scriber");
+        w.LoadDocument(Doc.New(), null, null);
+        Retype("first save");
+        w._files.SaveTo(fresh);
+        Retype("later");
+        Check(w._files.AutoSave() && KeptAsBackup(fresh, "first save"), "a newly saved outline is backed up before its next change");
+        w._files.SaveTo(second);
+        Retype("later still");
+        Check(w._files.AutoSave() && KeptAsBackup(second, "later"), "and so is the one Save as moves on to");
+
+        // "use the version on disk" keeps what is half-typed
+        var file = Path.Combine(dir, "drafting.scriber");
+        var doc = DocOf("start");
+        var thread = new Comment { BlockId = doc.Blocks[0].Id, Author = "Ann", Text = "a point" };
+        doc.Comments.Add(thread);
+        DocFile.Save(doc, file);
+        w.LoadDocument(DocFile.Load(file), file, null);
+        w.Review.OpenAdd(thread.BlockId);
+        w.NewComment.Text = "half a comment";
+        w.Review._drafts["reply:" + thread.Id] = "half a reply";
+        w.Review._drafts["edit:" + thread.Id] = "half an edit";
+        Retype("mine");
+        doc.Blocks[0].Runs = DocOf("theirs").Blocks[0].Runs;
+        DocFile.Save(doc, file);
+        w._safety._smokeConflict = () => ConflictChoice.TakeDisk;
+        Check(w._files.AutoSave() && w._doc.Blocks[0].Text == "theirs" && w.NewComment.Text == "half a comment" &&
+              w.Review._drafts.GetValueOrDefault("reply:" + thread.Id) == "half a reply" &&
+              w.Review._drafts.GetValueOrDefault("edit:" + thread.Id) == "half an edit", "using the disk version keeps unsent comments");
+        w._safety._smokeConflict = null;
+        w.LoadDocument(Doc.New(), null, null);
+        Check(w.Review._drafts.Count == 0, "another outline starts without them");
+        if (w.Review._review) w.Review.ToggleReview();
+
+        // drafts
+        string Draft(string text)
+        {
+            w.LoadDocument(Doc.New(), null, null);
+            Retype(text);
+            w._files.AutoSave();
+            return w._draft!;
+        }
+        var draft = Draft("drafted");
+        DocFile.Save(DocOf("changed outside"), draft);
+        Check(w._files.SaveTo(Path.Combine(dir, "from draft.scriber")) && !File.Exists(draft) && KeptAsBackup(draft, "changed outside"),
+              "a draft is backed up before Save as deletes it");
+
+        // the same draft by another path: a junction to the drafts folder
+        var link = Path.Combine(dir, "link");
+        using (var mklink = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                   "cmd.exe", $"/c mklink /J \"{link}\" \"{PortablePaths.UnsavedDir}\"") { CreateNoWindow = true })!)
+            mklink.WaitForExit();
+        try
+        {
+            draft = Draft("mine");
+            var same = Path.Combine(link, Path.GetFileName(draft));
+            Check(File.Exists(same) && w._files.SaveTo(same) && File.Exists(draft) && TextOf(draft) == "mine" && w._path == same,
+                  "saving onto the draft by another path doesn't delete it");
+            w.LoadDocument(Doc.New(), null, null);
+            File.Delete(draft);
+        }
+        finally
+        {
+            if (Directory.Exists(link)) Directory.Delete(link); // the junction only
+        }
+
+        draft = Draft("held draft");
+        using (new FileStream(draft, FileMode.Open, FileAccess.Read, FileShare.None))
+            Check(w._files.SaveTo(Path.Combine(dir, "from held draft.scriber")) && File.Exists(draft) && w._settings.Recent.Contains(draft),
+                  "a draft that can't be backed up stays, and stays listed");
+        File.Delete(draft);
+        w._settings.Forget(draft);
+    }
+
+    // another program (sync, virus scanner) holding a file
+    void CheckLocks(string dir)
+    {
+        FileStream Hold(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        var file = Path.Combine(dir, "held.scriber");
+        DocFile.Save(DocOf("as opened"), file);
+        w.LoadDocument(DocFile.Load(file), file, null);
+        var asked = new List<string>();
+        w._smokeAsk = t => { asked.Add(t); return t.Contains("anyway") ? MessageBoxResult.No : MessageBoxResult.OK; };
+        using (Hold(file))
+        {
+            Retype("mine");
+            w._files.NewDocument();
+            Check(asked.Count == 1 && asked[0].Contains("Close this outline anyway") && w._path == file && w._doc.Blocks[0].Text == "mine",
+                  "leaving an outline warns at the first failed save");
+            Check(!w._files.SaveTo(file) && !File.Exists(file + ".saving"), "Save as onto a held file fails cleanly");
+        }
+        Check(TextOf(file) == "as opened" && w._files.AutoSave() && TextOf(file) == "mine", "a held outline is left alone, then saved");
+
+        w._safety.BackUp(file); // the newest backup now equals the file, so it has to be read
+        w.LoadDocument(DocFile.Load(file), file, null);
+        var backup = w._backups.For(file)[0].Path;
+        using (Hold(backup))
+        {
+            Retype("changed");
+            Check(!w._files.AutoSave() && TextOf(file) == "mine", "a held backup stops the save rather than the file going without a copy");
+            asked.Clear();
+            Check(!w.RestoreVersion(backup) && asked.Count == 1 && w._doc.Blocks[0].Text == "changed", "a held backup can't be restored, and says so");
+        }
+        Check(w._files.AutoSave() && TextOf(file) == "changed" && KeptAsBackup(file, "mine"), "and it saves once the backup is free");
+        w._smokeAsk = null;
+
+        var one = new Backups(Path.Combine(dir, "held backups"), perFile: 1);
+        one.Add(file, DocFile.Bytes(DocOf("older")));
+        using (Hold(one.For(file)[0].Path)) one.Add(file, DocFile.Bytes(DocOf("newer one")));
+        Check(one.For(file).Count == 2 && TextOf(one.For(file)[0].Path) == "newer one", "a held old backup doesn't stop a new one");
+
+        var settings = Path.Combine(dir, "held settings.json");
+        var mine = Settings.Load(settings);
+        mine.ReviewerName = "Ann";
+        mine.Save();
+        var bytes = File.ReadAllBytes(settings);
+        Settings late;
+        using (Hold(settings))
+        {
+            late = Settings.Load(settings);
+            mine.AddRecent("held.scriber");
+            mine.Save();
+        }
+        Check(File.ReadAllBytes(settings).SequenceEqual(bytes) && !File.Exists(settings + ".saving"), "held settings are left alone");
+        mine.Save();
+        late.Width = 900;
+        late.Save();
+        var now = Settings.Load(settings);
+        Check(now.ReviewerName == "Ann" && now.Recent.SequenceEqual(new[] { "held.scriber" }) && now.Width == 900,
+              "and saved later, also by a window that could not read them at start");
     }
 
     // what a --test copy does differently; that its window takes no focus is for a real start to show
@@ -30,6 +182,7 @@ sealed partial class SelfTest
         Instances Copy(bool test, string folder) => new(Instances.PrefixFor(name, test, folder)) { Patience = TimeSpan.Zero, Quiet = test };
         using var usual = Copy(false, @"C:\a");
         using var test = Copy(true, @"C:\a");
+        GiveWindow(test);
         Check(usual.Claim(file) && usual.Join(false) && !test.ShowOther(file) && test.Claim(file) && test.Join(false),
               "a test copy neither forwards to nor answers a usual one");
         using var twin = Copy(true, @"c:\A");
@@ -180,12 +333,24 @@ sealed partial class SelfTest
         Check(w._files.OpenPath(theirs) && !other.Claim(theirs) && other.Claim(mine), "moving to another file lets the old one go");
         other.KeepOnly(null);
 
-        using var first = new Instances(w._instances.Prefix + "-w") { Patience = TimeSpan.Zero };
-        using var second = new Instances(first.Prefix) { Patience = TimeSpan.Zero };
+        using var first = new Instances(w._instances.Prefix + "-w") { Patience = TimeSpan.Zero, Quiet = true };
+        using var second = new Instances(first.Prefix) { Patience = TimeSpan.Zero, Quiet = true };
+        GiveWindow(first, second);
         Check(first.Join(false) && !second.Join(false) && second.Join(true) && !second.Join(false), "a start with no file finds the running window");
         first.Dispose();
-        using var third = new Instances(first.Prefix) { Patience = TimeSpan.Zero };
+        using var third = new Instances(first.Prefix) { Patience = TimeSpan.Zero, Quiet = true };
         Check(!third.Join(false), "also when the first window has closed and another is left");
+
+        using var stuck = new Instances(w._instances.Prefix + "-stuck") { Patience = TimeSpan.Zero };
+        using var next = new Instances(stuck.Prefix) { Patience = TimeSpan.Zero, Quiet = true };
+        stuck.Claim(mine);
+        stuck.Join(false);
+        Check(!next.ShowOther(mine) && next.Join(false) && !next.Claim(mine), "a process with no window doesn't swallow a start");
+        stuck.SetWindow(int.MaxValue); // not a window
+        Check(!next.ShowOther(mine), "nor does a window that is gone");
+        GiveWindow(next);
+        using var after = new Instances(stuck.Prefix) { Patience = TimeSpan.Zero, Quiet = true };
+        Check(!after.Join(false), "the window that did start is found past it");
 
         // two windows share settings.json
         var settings = Path.Combine(dir, "settings.json");
@@ -203,6 +368,14 @@ sealed partial class SelfTest
         var both = Settings.Load(settings);
         Check(both.ReviewerName == "Ann" && both.Width == 900 && both.Recent.SequenceEqual(new[] { "two.scriber", "one.scriber" }),
               "two windows' settings don't clobber each other");
+
+        one.LastDocument = "mine.scriber";
+        one.Save();
+        two.LastDocument = "theirs.scriber";
+        two.Save();
+        one.Closing("mine.scriber");
+        one.Save();
+        Check(Settings.Load(settings).LastDocument == "mine.scriber", "the window closing last is the one reopened");
     }
 
     void CheckTypingSaves(string dir)
@@ -276,6 +449,20 @@ sealed partial class SelfTest
             FileType.Unregister(classes);
             using (var extension = classes.OpenSubKey(AppInfo.FileExtension))
                 Check(extension?.GetValue(null) as string == "Other.Program", "removing keeps another program's claim");
+
+            string? Claim() { using var extension = classes.OpenSubKey(AppInfo.FileExtension); return extension?.GetValue(null) as string; }
+            FileType.Register(classes, moved);
+            FileType.Register(classes, moved); // chosen twice
+            FileType.Unregister(classes);
+            Check(Claim() == "Other.Program", "removing puts back the claim that was there before");
+
+            FileType.Register(classes, moved);
+            using (var extension = classes.CreateSubKey(AppInfo.FileExtension)) extension.SetValue(null, "Third.Program");
+            File.Move(moved, exe);
+            var repaired = FileType.Repair(classes, exe);
+            using (var icon = classes.OpenSubKey(@"Scriber.Outline\DefaultIcon"))
+                Check(repaired && FileType.OpensWith(classes, exe) && icon?.GetValue(null) as string == $"\"{exe}\",0" && Claim() == "Third.Program",
+                      "repointing a moved exe leaves .scriber alone");
         }
         finally
         {
@@ -310,7 +497,11 @@ sealed partial class SelfTest
         w.LoadDocument(DocFile.Load(file), file, null);
         w._doc.Blocks[0].Runs = DocOf("mine").Blocks[0].Runs;
         w.Touch();
-        Check(!w._files.AutoSave() && asked.Contains("could not save") && TextOf(file) == "newer", "a failed autosave says so and keeps the file");
+        Check(!w._files.AutoSave() && asked == "" && w.Status.Text.Contains("Not saved") && TextOf(file) == "newer",
+              "a failed autosave says so in the status line and keeps the file");
+        Check(!w._files.AutoSave() && asked.Contains("could not save"), "two in a row ask");
+        asked = "";
+        Check(!w._files.AutoSave() && asked == "", "only once");
         asked = "";
         Check(!w._files.SaveTo(file) && asked.Length > 0 && w._path == file, "a failed Save as says so");
         File.SetAttributes(file, FileAttributes.Normal);

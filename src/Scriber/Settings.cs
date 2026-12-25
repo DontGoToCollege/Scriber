@@ -31,6 +31,7 @@ public sealed class Settings
     string? _file;     // a throwaway settings file (the self-check's); null = this PC's
     Settings? _synced; // the values as last read or written here
     readonly List<(string Path, bool Add)> _recentChanges = new();
+    bool _closing;
 
     public static Settings Load(string? file = null)
     {
@@ -54,6 +55,14 @@ public sealed class Settings
     }
 
     Settings Copy() => JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(this, Json), Json)!;
+
+    /// <summary>The window that closes last is the one to reopen, so its outline goes in even when it hasn't
+    /// changed here since another window wrote its own.</summary>
+    public void Closing(string? document)
+    {
+        LastDocument = document;
+        _closing = true;
+    }
 
     public void Save()
     {
@@ -94,7 +103,7 @@ public sealed class Settings
     {
         if (_synced == null) return;
         foreach (var p in typeof(Settings).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
-            if (p.Name != nameof(Recent) && Equals(p.GetValue(this), p.GetValue(_synced))) p.SetValue(this, p.GetValue(disk));
+            if (p.Name != nameof(Recent) && !(_closing && p.Name == nameof(LastDocument)) && Equals(p.GetValue(this), p.GetValue(_synced))) p.SetValue(this, p.GetValue(disk));
         Recent = disk.Recent;
         foreach (var (path, add) in _recentChanges) Change(path, add);
     }

@@ -6,8 +6,8 @@ Protects your files.
 
 - **No silent overwrites.** If the file changed on disk (cloud sync, another program, a copied file), Scriber asks:
   keep yours as a copy, use the version on disk, overwrite it, or decide later.
-- **Backups**: a dated copy is kept before a file is changed or overwritten. **File > Restore a version** puts one back,
-  as a single undo step.
+- **Backups**: a dated copy of a file is kept before Scriber first changes it, and before it is overwritten.
+  **File > Restore a version** puts one back, as a single undo step.
 - **One window per outline.** Opening one that is already open, or starting Scriber again, brings its window forward.
 - **Autosaves every few seconds while you type**, without waiting for a pause.
 - **Safer saves**: a save is flushed to disk before it replaces the file, so a crash or power cut can't leave half a file.

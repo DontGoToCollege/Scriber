@@ -17,7 +17,8 @@ public partial class MainWindow
         LoadDocument(Doc.New(), null, null);
     }
 
-    internal void LoadDocument(Doc d, string? path, string? draft, string? seen = null)
+    /// <param name="sameOutline">The open outline read again: unsent comments, replies and edits stay.</param>
+    internal void LoadDocument(Doc d, string? path, string? draft, string? seen = null, bool sameOutline = false)
     {
         _idle.Stop();
         _files.Replacing();
@@ -35,7 +36,7 @@ public partial class MainWindow
         _selected.Clear();
         _selected.Add(_active);
         _anchor = 0;
-        Review.ResetReviewState();
+        if (!sameOutline) Review.ResetReviewState();
         RenderRows();
         Review.RenderReview();
         SyncViewControls();
@@ -78,6 +79,7 @@ public partial class MainWindow
             }
             _safety.KeepMine();
         }
+        _settings.Closing(_path ?? _draft);
         WindowFrame.SavePlacement(this, _settings);
     }
 }

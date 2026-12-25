@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <Resource Include="app.ico" />
+    <InternalsVisibleTo Include="Killer" /> <!-- tools\tests\kill-save.ps1 -->
   </ItemGroup>
 
 </Project>

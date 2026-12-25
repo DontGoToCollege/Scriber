@@ -21,6 +21,8 @@ sealed class Instances(string prefix) : IDisposable
     static extern bool ShowWindowAsync(IntPtr window, int command);
     [DllImport("user32.dll")]
     static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")]
+    static extern bool IsWindow(IntPtr window);
 
     const int Slots = 32;
     readonly Dictionary<string, MemoryMappedFile> _files = new(), _slots = new();
@@ -100,14 +102,16 @@ sealed class Instances(string prefix) : IDisposable
             for (int n = 1; n < Slots; n++)
                 if (Show(SlotKey(n))) return false;
             // taking the first slot is atomic, so of two starts at once only one gets it
-            return Take(_slots, SlotKey(0)) || !Show(SlotKey(0));
+            if (Take(_slots, SlotKey(0))) return true;
+            if (Show(SlotKey(0))) return false;
         }
         for (int n = 0; n < Slots; n++)
             if (Take(_slots, SlotKey(n))) break;
         return true;
     }
 
-    /// <summary>True when someone holds the key; their window comes forward.</summary>
+    /// <summary>True when the key's holder has a window, which comes forward. A process without one (stuck, or gone
+    /// wrong while starting) doesn't count, so a start is never swallowed by it.</summary>
     bool Show(string key)
     {
         for (var until = DateTime.UtcNow + Patience; ; Thread.Sleep(100))
@@ -117,7 +121,7 @@ sealed class Instances(string prefix) : IDisposable
                 using var memory = MemoryMappedFile.OpenExisting(Name(key), MemoryMappedFileRights.Read);
                 using var view = memory.CreateViewAccessor(0, sizeof(long), MemoryMappedFileAccess.Read);
                 var window = (IntPtr)view.ReadInt64(0);
-                if (window != IntPtr.Zero)
+                if (window != IntPtr.Zero && IsWindow(window))
                 {
                     var front = GetLastActivePopup(window); // its open dialog, if it has one
                     if (IsIconic(window)) ShowWindowAsync(window, Quiet ? 4 /* show, not activate */ : 9 /* restore */);
@@ -133,7 +137,7 @@ sealed class Instances(string prefix) : IDisposable
             {
                 return true; // run as administrator: it has it, but can't be brought forward from here
             }
-            if (DateTime.UtcNow >= until) return true;
+            if (DateTime.UtcNow >= until) return false;
         }
     }
 

@@ -11,13 +11,14 @@ sealed class FileSafety(MainWindow w)
 {
     internal Func<ConflictChoice>? _smokeConflict; // the self-check's answer
     string? _seen;     // stamp of the open file or draft as Scriber last read or wrote it
-    bool _backedUp;    // it has been kept as it was before this session's first change
+    string? _backedUp; // the file already kept as it was before this session's first change to it
     bool _conflict;    // it changed underneath, and no choice has been made yet
 
     /// <summary>The outline on screen was just read from <paramref name="file"/> (or is new).</summary>
     public void Opened(string? file, string? seen)
     {
-        _backedUp = _conflict = false;
+        _backedUp = null;
+        _conflict = false;
         _seen = seen ?? StampOf(file);
     }
 
@@ -40,9 +41,13 @@ sealed class FileSafety(MainWindow w)
     /// <summary>Writes the outline, keeping the file as it was before the first change.</summary>
     public void Write(string target)
     {
-        if (!_backedUp) BackUp(target);
+        // by name, so Save as to another file doesn't count as that file's backup
+        if (_backedUp != target && File.Exists(target))
+        {
+            BackUp(target);
+            _backedUp = target;
+        }
         _seen = DocFile.Save(w._doc, target);
-        _backedUp = true;
         _conflict = false;
     }
 
@@ -99,7 +104,7 @@ sealed class FileSafety(MainWindow w)
             case ConflictChoice.TakeDisk:
                 var theirs = DocFile.Load(target, out var seen); // read it before anything is let go
                 w._backups.Add(target, DocFile.Bytes(w._doc));
-                w.LoadDocument(theirs, w._path, w._draft, seen);
+                w.LoadDocument(theirs, w._path, w._draft, seen, sameOutline: true);
                 w.Toast("Loaded the version on disk. Yours is in File > Restore a version.");
                 return true;
             case ConflictChoice.Overwrite:

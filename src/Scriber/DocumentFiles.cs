@@ -11,14 +11,15 @@ sealed class DocumentFiles(MainWindow w)
     internal const string OpenFilter = "Outlines (*.scriber, *.notepack, *.html)|*.scriber;*.notepack;*.json;*.html;*.htm|" +
                                        "Scriber outline (*.scriber)|*.scriber|All files (*.*)|*.*";
 
-    bool _warnedSaveFailure;
+    int _failures;      // saves that failed in a row
     bool _discardDraft; // the user chose to throw the draft away
 
     /// <summary>Another document is about to take this one's place on screen.</summary>
     public void Replacing()
     {
         if (_discardDraft) DeleteDraft(); // thrown away by choice, and only now that something takes its place
-        _discardDraft = _warnedSaveFailure = false;
+        _discardDraft = false;
+        _failures = 0;
     }
 
     static bool IsEmpty(Doc d) => d.Comments.Count == 0 && d.Blocks.All(b => b.Text.Trim().Length == 0);
@@ -137,11 +138,11 @@ sealed class DocumentFiles(MainWindow w)
         }
         catch (Exception ex)
         {
-            if (!_warnedSaveFailure) PortablePaths.Log("save failed: " + ex); // the timer retries every few seconds
+            if (_failures++ == 0) PortablePaths.Log("save failed: " + ex); // the timer retries every few seconds
             w.SetStatus("⚠ Not saved: " + ex.Message, true);
-            if (!_warnedSaveFailure)
+            // one failure is often a sync or virus scanner holding the file for a moment
+            if (_failures == 2)
             {
-                _warnedSaveFailure = true;
                 w.Ask($"Scriber could not save {Path.GetFileName(target)}:\n\n{ex.Message}\n\nYour changes are still on screen. " +
                     "Use File > Save as to save them somewhere else.", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
@@ -152,7 +153,8 @@ sealed class DocumentFiles(MainWindow w)
     public void Write(string target)
     {
         w._safety.Write(target);
-        w._dirty = _warnedSaveFailure = false;
+        w._dirty = false;
+        _failures = 0;
         w.SetStatus(w._path != null ? "Saved" : "Draft (not saved as a file yet)", false);
     }
 
@@ -173,7 +175,7 @@ sealed class DocumentFiles(MainWindow w)
         w.CommitTyping();
         if (w._path == null) return SaveAs();
         w._dirty = true;
-        _warnedSaveFailure = false;
+        _failures = Math.Min(_failures, 1); // asked for by hand: a save that keeps failing says so again
         return AutoSave(true);
     }
 
@@ -212,10 +214,11 @@ sealed class DocumentFiles(MainWindow w)
         }
         // saved onto the draft itself: there's nothing left over to delete
         if (w._draft != null && Path.GetFullPath(w._draft).Equals(Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase)) w._draft = null;
-        DeleteDraft();
+        DeleteDraft(file);
         w._path = file;
         w._instances.KeepOnly(file);
-        w._dirty = _warnedSaveFailure = false;
+        w._dirty = false;
+        _failures = 0;
         w._settings.AddRecent(file);
         w._settings.LastDocument = file;
         w._settings.Save();
@@ -224,19 +227,41 @@ sealed class DocumentFiles(MainWindow w)
         return true;
     }
 
-    void DeleteDraft()
+    /// <summary>Backs the draft up as it is on disk, then deletes it. One that can't be backed up stays.</summary>
+    /// <param name="saved">The file just written, which may be the draft itself by another path.</param>
+    void DeleteDraft(string? saved = null)
     {
         if (w._draft == null) return;
         try
         {
-            File.Delete(w._draft);
+            if (File.Exists(w._draft) && (saved == null || !SameFile(w._draft, saved)))
+            {
+                w._safety.BackUp(w._draft);
+                File.Delete(w._draft);
+            }
+            w._settings.Forget(w._draft);
         }
         catch (Exception ex)
         {
             PortablePaths.Log("draft not deleted: " + ex.Message);
         }
-        w._settings.Forget(w._draft);
         w._draft = null;
+    }
+
+    /// <summary>Whether two paths lead to one file (a junction, a mapped drive): holding one shuts out the other.
+    /// Anyone else holding the second also counts, so in doubt nothing is deleted.</summary>
+    static bool SameFile(string held, string other)
+    {
+        using var first = new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None);
+        try
+        {
+            using var second = File.OpenRead(other);
+            return false;
+        }
+        catch (IOException)
+        {
+            return true;
+        }
     }
 
     internal static string SafeName(string title)

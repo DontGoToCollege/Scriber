@@ -40,7 +40,8 @@ back the next time you start Scriber. Opening another outline never throws away 
 - **Never overwritten silently**: if the file changed on disk since Scriber opened or saved it (cloud sync, another
   program, a copied file), you choose: keep yours as a copy, use the version on disk, overwrite it, or decide later.
   Nothing is saved until you choose; `Ctrl+S` asks again.
-- **Backups**: before a file is changed or overwritten, a dated copy goes to `Scriber-Data\Backups` beside the exe.
+- **Backups**: before Scriber first changes a file, and before it overwrites one, a dated copy goes to
+  `Scriber-Data\Backups` beside the exe.
   **File > Restore a version** puts one back into the open outline (`Ctrl+Z` takes that back). The newest 25 are kept
   for each outline, at most 300 (200 MB) in all.
 - **One window per outline**: opening one that is already open shows its window. Starting Scriber again with no file
