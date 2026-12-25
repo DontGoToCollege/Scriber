@@ -1,10 +1,15 @@
-# NOT YET RUN (expect to adjust element names). Hands-on checks with the test PC's real mouse and keyboard, after
-# testpc-hands-setup.ps1:  .\testpc-hands.ps1 -Part tabs,nav,text,review,find,unposted,dialogs
-param([string[]]$Part)
-. "$PSScriptRoot\testpc-input.ps1"; . "$PSScriptRoot\testpc-ui.ps1"
+# Hands-on checks on a test PC with its real mouse and keyboard. Borrows one itself, sets up, runs the parts in
+# the order given on the same outline, and returns it. Keep a slice to about 15 minutes:
+#   .\testpc-hands.ps1 -Exe <Scriber exe> -Part filetype
+#   .\testpc-hands.ps1 -Exe <Scriber exe> -Part tabs,review,unposted
+#   .\testpc-hands.ps1 -Exe <Scriber exe> -Part suggest,dialogs,find,text,nav
+# filetype (testpc-filetype.ps1) goes alone: it closes Scriber.
+param([string]$Exe, [string[]]$Part, [string]$Shots = $env:TEMP)
+$Part = @($Part -split ',')
 $T1 = 'C:\Test\a\t.scriber'
 function Saved { Start-Sleep -Milliseconds 2200; J $T1 }
 function Block([string]$id) { (Saved).blocks | Where-Object id -eq $id }
+function TextOf($Block) { @($Block.runs | ForEach-Object { $_.text }) -join '' }
 function Tabs { @(UI | Where-Object { $_.Type -eq 'Button' -and $_.Name -like 'Close *' -and $_.Name -notmatch 'find|keyboard' } | ForEach-Object { $_.Name -replace '^Close ' }) }
 function Focused { (Ask-UI '$e=[Windows.Automation.AutomationElement]::FocusedElement; $p=$null; if($e.TryGetCurrentPattern([Windows.Automation.TextPattern]::Pattern,[ref]$p)){$p.DocumentRange.GetText(200)}else{$e.Current.Name}').Trim() }
 function At-Row([string]$Text) { $r = RowOf $Text; if ($r) { Click ($r.Left + $r.W - 30) $r.Y } else { Write-Host "no row '$Text'" } }
@@ -19,9 +24,17 @@ function CtrlClick([int]$X, [int]$Y) {
     } $X $Y
 }
 
+Import-Module C:\TestPC\TestPC.psm1
+$clock = [Diagnostics.Stopwatch]::StartNew()
+Enter-TestPC 'Scriber 4.0 hand checks'
+try {
+. "$PSScriptRoot\testpc-hands-setup.ps1" -Exe $Exe
+$S = $Shots
 foreach ($now in $Part) {
-    Write-Host "== $now"
+    Write-Host "== $now ($([int]$clock.Elapsed.TotalSeconds) s)"
+    try {
     switch ($now) {
+        'filetype' { . "$PSScriptRoot\testpc-filetype.ps1" }
         'tabs' {
             K 'Ctrl+T'; Start-Sleep 1
             Check ((Tabs).Count -eq 2) "Ctrl+T opens a second tab: $((Tabs) -join ', ')"
@@ -44,7 +57,7 @@ foreach ($now in $Part) {
         }
         'nav' {
             K 'F9'; Start-Sleep 1
-            $e = Find 'Press list' 'Text'
+            $e = Find 'Press list*' 'Text'
             Check ([bool]$e) 'F9 shows the sidebar'
             if ($e) { Click $e.X $e.Y; Start-Sleep 1 }
             Check ((Focused) -like 'Press list*') "clicking it goes to the row: $(Focused)"
@@ -75,16 +88,17 @@ foreach ($now in $Part) {
             $b = Block 'b3'
             Check ([bool]($b.runs | Where-Object { $_.highlight -and $_.strike })) 'Ctrl+Shift+H and Ctrl+Shift+X highlight and strike'
             K 'Ctrl+Enter'
-            Check ((Block 'b3').type -eq 'check' -and -not (Block 'b3').checked) 'Ctrl+Enter makes a checkbox row'
+            $b = Block 'b3'
+            Check ($b.type -eq 'check' -and -not $b.checked) 'Ctrl+Enter makes a checkbox row'
             K 'Ctrl+Enter'
-            Check ((Block 'b3').checked) 'and again ticks it'
+            Check ([bool](Block 'b3').checked) 'and again ticks it'
             Select-Row 'Press list'; K 'Ctrl+K'; Start-Sleep 1
             Check ([bool](Find 'Link address' 'Edit')) 'Ctrl+K asks for the address'
             T 'example.com'; K 'Enter'; Start-Sleep 1
             K 'End'; T ' after'
-            $runs = (Block 'b5').runs
-            $linked = ($runs | Where-Object link | ForEach-Object text) -join ''
-            Check ($linked -eq 'Press list') "typing right after a link stays outside it: link='$linked' row='$(TextOf (Block 'b5'))'"
+            $b = Block 'b5'
+            $linked = ($b.runs | Where-Object link | ForEach-Object text) -join ''
+            Check ($linked -eq 'Press list') "typing right after a link stays outside it: link='$linked' row='$(TextOf $b)'"
             $r = RowOf 'Press list'
             Invoke-TestPC { Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force }
             CtrlClick ($r.Left + 25) $r.Y; Start-Sleep 4
@@ -113,39 +127,44 @@ foreach ($now in $Part) {
             $e = Find 'Check date' 'Text'
             if ($e) { Click $e.X $e.Y; Start-Sleep 1 }
             Check ((Focused) -like 'Beta*') "clicking a comment goes to its row: $(Focused)"
+            Shot 'comments'
             At-Row 'Alpha'; K 'Home', 'Ctrl+Shift+Right'; K 'Ctrl+Alt+M'; Start-Sleep 1
             Check ([bool](Find 'On *Alpha*' 'Text' 4)) 'Ctrl+Alt+M comments on the selected word'
-            T 'about a word'; $null = Tap 'Add comment' 'Button'; Start-Sleep 1
-            $all = @((Saved).comments)
-            if (-not ($all | Where-Object quote -eq 'Alpha')) {
-                # two buttons share the name; the toolbar's was hit: use the panel's
-                $p = UI | Where-Object { $_.Name -eq 'Add comment' } | Sort-Object Top | Select-Object -Last 1; Click $p.X $p.Y
-                $all = @((Saved).comments)
-            }
+            T 'about a word'
+            # the toolbar's button has the same name: the panel's is the lower one
+            $p = UI | Where-Object { $_.Name -eq 'Add comment' -and $_.Type -eq 'Button' } | Sort-Object Top | Select-Object -Last 1; Click $p.X $p.Y
+            Start-Sleep 1; $all = @((Saved).comments)
             Check ([bool]($all | Where-Object { $_.quote -eq 'Alpha' -and $_.text -eq 'about a word' })) 'posted with its words'
             At-Row 'Hire'; K 'Home', 'Ctrl+Shift+Right'
-            $t = UI | Where-Object { $_.Name -eq 'Add comment' } | Sort-Object Top | Select-Object -First 1; Click $t.X $t.Y; Start-Sleep 1
+            $t = UI | Where-Object { $_.Name -eq 'Add comment' -and $_.Type -eq 'Button' } | Sort-Object Top | Select-Object -First 1; Click $t.X $t.Y; Start-Sleep 1
             Check ([bool](Find 'On *Hire*' 'Text' 4)) "the toolbar button comments on the selection too"
+        }
+        'suggest' {
             At-Row 'Beta'; K 'Home', 'Ctrl+Shift+Right'; K 'Ctrl+Alt+M'; Start-Sleep 1
             $null = Tap 'Suggest a change' 'Button'; Start-Sleep 1
-            T 'Gamma '; $null = Tap 'Suggest' 'Button'; Start-Sleep 1
+            T 'Gamma'; $null = Tap 'Suggest' 'Button'; Start-Sleep 1
+            # Accept and Reject show once "Add comments" is closed; Done closes Review too
+            $null = Tap 'Done' 'Button'; Start-Sleep 1
+            $null = Tap 'Review' 'Button'; Start-Sleep 1
             Shot 'suggest'
             $null = Tap 'Accept' 'Button'; Start-Sleep 1
             $text = TextOf (Block 'b4')
             Check ($text -like 'Gamma*launch notes') "suggest then accept changes the row: '$text'"
         }
         'find' {
+            # the counter, not the word count ("1 of 22 words")
+            $count = { (UI | Where-Object { $_.Name -match '^\d+ of \d+(, in a comment)?$' } | Select-Object -First 1).Name }
             At-Row 'Alpha'; K 'Ctrl+H'; Start-Sleep 1
-            T 'the'; Start-Sleep 1
-            $n1 = (UI | Where-Object { $_.Name -match '^\d+ of \d+' } | Select-Object -First 1).Name
+            T 're'; Start-Sleep 1
+            $n1 = & $count
             K 'F3'; Start-Sleep 1
-            $n2 = (UI | Where-Object { $_.Name -match '^\d+ of \d+' } | Select-Object -First 1).Name
+            $n2 = & $count
             K 'Shift+F3'; Start-Sleep 1
-            $n3 = (UI | Where-Object { $_.Name -match '^\d+ of \d+' } | Select-Object -First 1).Name
+            $n3 = & $count
             Check ($n1 -and $n2 -ne $n1 -and $n3 -eq $n1) "Ctrl+H finds, F3 / Shift+F3 step: $n1 | $n2 | $n3"
-            $null = Tap 'Replace with' 'Edit'; T 'THE'; $null = Tap 'Replace all' 'Button'; Start-Sleep 1
+            $null = Tap 'Replace with' 'Edit'; T 'RE'; $null = Tap 'Replace all' 'Button'; Start-Sleep 1
             $text = ((Saved).blocks | ForEach-Object { TextOf $_ }) -join ' / '
-            Check ($text -cmatch 'THE' -and $text -cnotmatch 'the') "Replace all: $text"
+            Check ($text -cmatch 'RE' -and $text -cnotmatch 're') "Replace all: $text"
             K 'Esc'
         }
         'unposted' {
@@ -158,7 +177,7 @@ foreach ($now in $Part) {
             Shot 'unposted'
             if ($no) { Click $no.X $no.Y }; Start-Sleep 1
             $box = Find 'New comment' 'Edit'
-            Check ($box -and $box.Text -eq 'never posted') 'No stays, with the text'
+            Check ($box -and $box.Text.Trim() -eq 'never posted') "No stays, with the text: '$($box.Text)'"
             Click $box.X $box.Y; K 'Ctrl+A', 'Del'
         }
         'dialogs' {
@@ -180,9 +199,13 @@ foreach ($now in $Part) {
             Check ([bool](Find 'Black text*' 'CheckBox' 2)) 'Print asks what to print'
             if ($ok) { K 'Enter'; Start-Sleep 4 }
             Shot 'print'
-            $names = UI | Where-Object { $_.Name -match 'Printer|Microsoft Print to PDF|Select Printer' } | Select-Object -First 1
-            Check ([bool]$names) "the print dialog opens: $($names.Name) / $(Front)"
+            # Windows 11 shows it from Explorer's process, so only its title can be read
+            $front = Front
+            Check ($front -like '*Scriber - Print') "the print dialog opens: $front"
             K 'Esc'; Start-Sleep 1
         }
     }
+    } catch { Write-Host "FAIL  $now stopped: $_ (line $($_.InvocationInfo.ScriptLineNumber))"; Shot "$now-stopped" }
 }
+}
+finally { Exit-TestPC; Write-Host "borrowed $([math]::Round($clock.Elapsed.TotalMinutes, 1)) min" }

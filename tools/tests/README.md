@@ -9,5 +9,7 @@
 - `testpc-safety.ps1`: power cut during saves, full drive and file read-back checks on the test PC (after `testpc-input.ps1`).
 - `testpc-tabs-power.ps1`: power cut at three moments with two tabs open (borrows a test PC itself; after `publish.ps1 -Test`).
 - `testpc-ui.ps1`: finds things on the test PC's screen by name (after `testpc-input.ps1`).
-- `testpc-hands-setup.ps1`, `testpc-hands.ps1`, `testpc-filetype.ps1`: hands-on checks of 4.0 and of opening `.scriber`
-  files by double-click. Written for 4.0 but **never run**; expect to adjust them on the first go.
+- `testpc-hands.ps1 -Exe <Scriber exe> -Part <parts>`: hands-on checks (tabs, comments, find, export, print, text,
+  sidebar, focus) with real mouse and keyboard; borrows a test PC itself, the header lists parts that fit one borrow.
+  It uses `testpc-hands-setup.ps1`, and `testpc-filetype.ps1` for `-Part filetype` (opening `.scriber` files by
+  double-click). Run against 4.0.0 on 2026-12-25.

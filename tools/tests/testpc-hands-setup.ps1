@@ -1,9 +1,11 @@
-# NOT YET RUN. Borrow a test PC, then: puts the build and throwaway outlines in C:\Test\a and starts it, for
-# testpc-hands.ps1 and testpc-filetype.ps1.
+# Inside a borrow (testpc-hands.ps1 dot-sources it): puts the build, as Scriber.exe, and throwaway outlines in
+# C:\Test\a and starts it without --test.
 param([string]$Exe)
 if (-not $Exe) { $Exe = Join-Path $PSScriptRoot '..\..\publish\Scriber.exe' }
 . "$PSScriptRoot\testpc-input.ps1"; . "$PSScriptRoot\testpc-ui.ps1"
-$app = Copy-ToTestPC (Resolve-Path $Exe).Path 'C:\Test\a'
+$copied = Copy-ToTestPC (Resolve-Path $Exe).Path 'C:\Test\a'
+$app = 'C:\Test\a\Scriber.exe'
+if ($copied -ne $app) { Invoke-TestPC { param($f) Move-Item -LiteralPath $f C:\Test\a\Scriber.exe -Force } $copied }
 Invoke-TestPC {
     $now = (Get-Date).ToUniversalTime().ToString('o')
     function Row($id, $level, $text) { [ordered]@{ id = $id; level = $level; type = 'none'; collapsed = $false; runs = @(@{ text = $text }) } }
@@ -20,4 +22,5 @@ Invoke-TestPC {
 }
 Start-UI
 Start-TestApp $app
-Start-Sleep 8; Click 900 80; Front   # started this way it needs a click to get the keyboard
+# started this way it needs a click on the title bar to get the keyboard
+Wait-App; Start-Sleep 3; Click 900 80; Front
