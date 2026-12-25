@@ -6,6 +6,8 @@
     { "name": "Opens a window, one per outline", "where": "here", "covers": ["src/*"],
       "run": "& tools/tests/start-check.ps1 -Exe src/Scriber/bin/Debug/net8.0-windows/win-x64/Scriber.exe -SecondStart", "pass": "PASS" },
     { "name": "Saving killed at every stage", "where": "here", "covers": ["*/Model.cs", "*/DocumentFiles.cs", "*/FileSafety.cs", "*/Backups.cs", "*/Settings.cs", "*/Files.cs", "*/Instances.cs", "*/Merge.cs", "*/Tab*"],
-      "run": "& tools/tests/kill-save.ps1", "pass": "^PASS" }
+      "run": "& tools/tests/kill-save.ps1", "pass": "^PASS" },
+    { "name": "Power cuts with two tabs open", "where": "testpc", "covers": ["*/Model.cs", "*/DocumentFiles.cs", "*/FileSafety.cs", "*/Backups.cs", "*/Settings.cs", "*/Files.cs", "*/Tab*"],
+      "run": "& ./publish.ps1 -Test; & tools/tests/testpc-tabs-power.ps1", "pass": "TABS POWER: 3 cuts, 0 bad", "minutes": 8 }
   ]
 }

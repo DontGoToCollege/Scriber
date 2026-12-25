@@ -1,7 +1,7 @@
 # Test PC helpers for Scriber: dot-source after borrowing. K (keys), T (text), Click, Drag, Shot, Doc (reads a saved outline), Wait-App.
 $S = $env:TEMP   # where screenshots land
 Import-Module C:\TestPC\TestPC.psm1
-$VK = @{ Enter=0x0D; Tab=0x09; Shift=0x10; Ctrl=0x11; Alt=0x12; Back=0x08; Del=0x2E; Home=0x24; End=0x23; Left=0x25; Up=0x26; Right=0x27; Down=0x28; Esc=0x1B; F1=0x70; F4=0x73; Win=0x5B }
+$VK = @{ Enter=0x0D; Tab=0x09; Shift=0x10; Ctrl=0x11; Alt=0x12; Back=0x08; Del=0x2E; Home=0x24; End=0x23; Left=0x25; Up=0x26; Right=0x27; Down=0x28; Esc=0x1B; F1=0x70; F3=0x72; F4=0x73; F8=0x77; F9=0x78; Win=0x5B; "["=0xDB; "]"=0xDD }
 function K([string[]]$Combo) {
     foreach ($c in $Combo) {
         Send-TestKeys @($c -split '\+' | ForEach-Object { if ($VK.ContainsKey($_)) { $VK[$_] } else { [int][char]$_.ToUpper() } })
