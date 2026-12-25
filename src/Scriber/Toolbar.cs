@@ -73,7 +73,7 @@ public partial class MainWindow
             if (!_syncing && SizeBox.SelectedItem is int px) Format.ApplySize(px);
         };
         ColorApply.Click += (_, _) => Format.ApplyColor(_doc.LastTextColor, true);
-        ColorMenu.Click += (_, _) => ColorPopup.IsOpen = !ColorPopup.IsOpen;
+        ViewOptions.Toggles(ColorMenu, ColorPopup);
         foreach (var c in TextColors)
         {
             var b = new Button

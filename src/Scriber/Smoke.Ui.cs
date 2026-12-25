@@ -159,7 +159,26 @@ sealed partial class SelfTest
         w.Review.RenderReview();
         Check(w.NameEdit.Visibility == Visibility.Visible, "with no name, it's asked");
         w.NameBox.Text = "Smoke Author";
+        w.Review.NameFocusLost(null); // Alt+Tab
+        w.Review.RenderReview();
+        Check(w.NameEdit.Visibility == Visibility.Visible, "a name being typed survives leaving the window");
+        w.Review.NameFocusLost(w.OutlineScroll);
+        Check(w.NameLine.Visibility == Visibility.Visible, "and is done when focus moves elsewhere in it");
         w.Review.ToggleReview();
+
+        // its own button and popup: a popup inside the hidden window never reports open
+        var button = new System.Windows.Controls.Button();
+        var popup = new System.Windows.Controls.Primitives.Popup();
+        ViewOptions.Toggles(button, popup);
+        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        Check(popup.IsOpen && !button.IsHitTestVisible, "a popup's button can't be clicked while it is open");
+        popup.IsOpen = false;
+        var wait = new DispatcherFrame(); // Closed comes later
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        timer.Tick += (_, _) => { timer.Stop(); wait.Continue = false; };
+        timer.Start();
+        Dispatcher.PushFrame(wait);
+        Check(button.IsHitTestVisible, "and can again once it has closed");
     }
 
     static string Texts(DependencyObject d)

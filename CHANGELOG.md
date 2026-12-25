@@ -16,7 +16,6 @@ A new look.
   to edit it).
 - Opening an outline that a stuck copy of Scriber still holds now says so, instead of showing a blank outline. The
   temporary-folder warning comes up after the outline is on screen.
-- Not yet tried with a real mouse and keyboard: resizing the Review panel, `Ctrl`+wheel zoom, the View menu's slider.
 
 ## 3.3.0 (2026-12-24)
 

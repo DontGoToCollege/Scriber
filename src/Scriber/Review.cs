@@ -28,7 +28,7 @@ sealed class ReviewPanel(MainWindow w)
             w._settings.ReviewerName = w.NameBox.Text.Trim();
             w.NameBox.ClearValue(Control.BorderBrushProperty);
         };
-        w.NameBox.LostKeyboardFocus += (_, _) => NameDone();
+        w.NameBox.LostKeyboardFocus += (_, e) => NameFocusLost(e.NewFocus);
         w.NameBox.KeyDown += (_, e) =>
         {
             if (e.Key != System.Windows.Input.Key.Enter) return;
@@ -85,6 +85,18 @@ sealed class ReviewPanel(MainWindow w)
         w.NameEdit.Visibility = ask ? Visibility.Visible : Visibility.Collapsed;
         w.NameLine.Visibility = ask ? Visibility.Collapsed : Visibility.Visible;
         w.NameText.Text = "Commenting as " + name;
+    }
+
+    /// <summary>No new focus means the window lost it (Alt+Tab): the name is still being typed, so the box stays.</summary>
+    internal void NameFocusLost(System.Windows.IInputElement? to)
+    {
+        if (to != null)
+        {
+            NameDone();
+            return;
+        }
+        _naming = true;
+        w._settings.Save();
     }
 
     void NameDone()

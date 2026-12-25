@@ -1,6 +1,8 @@
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace Scriber;
 
@@ -14,7 +16,7 @@ sealed class ViewOptions(MainWindow w)
 
     public void Wire()
     {
-        w.ViewButton.Click += (_, _) => w.ViewPopup.IsOpen = !w.ViewPopup.IsOpen;
+        Toggles(w.ViewButton, w.ViewPopup);
         w.DarkCheck.Click += (_, _) => SetDark(w.DarkCheck.IsChecked == true);
         w.CompactCheck.Click += (_, _) => SetCompact(w.CompactCheck.IsChecked == true);
         w.ZoomOut.Click += (_, _) => SetZoom(Zoom - 0.1);
@@ -28,6 +30,18 @@ sealed class ViewOptions(MainWindow w)
             e.Handled = true;
         };
         ShowZoom();
+    }
+
+    /// <summary>The button opens and closes its popup. It can't be hit while the popup is open: the press that closes
+    /// a StaysOpen="False" popup would otherwise click the button and open it again.</summary>
+    internal static void Toggles(ButtonBase button, Popup popup)
+    {
+        button.Click += (_, _) =>
+        {
+            popup.IsOpen = !popup.IsOpen;
+            button.IsHitTestVisible = !popup.IsOpen;
+        };
+        popup.Closed += (_, _) => button.Dispatcher.BeginInvoke(() => button.IsHitTestVisible = true, DispatcherPriority.Input);
     }
 
     /// <summary>This PC's saved choices (the self-check starts from the defaults).</summary>

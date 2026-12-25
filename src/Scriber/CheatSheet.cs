@@ -42,6 +42,8 @@ sealed class CheatSheet(MainWindow w)
         }),
     };
 
+    IInputElement? _from; // where typing was when the sheet opened
+
     public bool IsOpen => w.SheetLayer.Visibility == Visibility.Visible;
 
     public void Wire()
@@ -87,6 +89,7 @@ sealed class CheatSheet(MainWindow w)
             Close();
             return;
         }
+        _from = Keyboard.FocusedElement;
         w.ViewPopup.IsOpen = w.ColorPopup.IsOpen = false;
         w.SheetLayer.Visibility = Visibility.Visible;
         if (!w._smoke) Keyboard.Focus(w.SheetLayer); // typing must not go into the row behind it
@@ -96,6 +99,9 @@ sealed class CheatSheet(MainWindow w)
     {
         if (!IsOpen) return;
         w.SheetLayer.Visibility = Visibility.Collapsed;
-        if (!w._smoke && w._active != null) w.FocusRow(w._active, MainWindow.Caret.Keep, true);
+        if (w._smoke) return;
+        // back to the box that was being typed in; the row if that is gone (it was in a popup, say)
+        if (_from is UIElement { IsVisible: true } from && from != w && Keyboard.Focus(from) == from) return;
+        if (w._active != null) w.FocusRow(w._active, MainWindow.Caret.Keep, true);
     }
 }
