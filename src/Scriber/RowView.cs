@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace Scriber;
 
-/// <summary>One row on screen: gutter (number, drag handle), fold, marker, the text box and comment badges.</summary>
+/// <summary>One row on screen: gutter (number, drag handle), fold, marker, its text and comment badges.</summary>
 sealed class RowView
 {
     public required Block B;
@@ -28,9 +28,25 @@ sealed class RowView
         MinWidth = 22, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 7, 2, 0), FontSize = 16,
         Foreground = MainWindow.Br("#64748B"), VerticalAlignment = VerticalAlignment.Top,
     };
-    public readonly RichTextBox Box = new();
+    public readonly Decorator Slot = new(); // the row's text: a plain TextBlock until the box is needed
+    public required Action<RowView, RichTextBox> SetUp;
+    public RichTextBox? MadeBox { get; private set; }
+    /// <summary>The row's text box, made the first time anything asks for it (a box for every row is what made long
+    /// outlines slow to open). Code that goes through all rows uses MadeBox.</summary>
+    public RichTextBox Box
+    {
+        get
+        {
+            if (MadeBox != null) return MadeBox;
+            Slot.Child = MadeBox = new RichTextBox();
+            SetUp(this, MadeBox);
+            return MadeBox;
+        }
+    }
     public readonly StackPanel Badges = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4, 7, 4, 0) };
     public bool Hover;
+    public (int open, int done) Shown; // the comment badges now on the row
+    public string Number = "";         // the row number, put in Num when the row is on screen
 }
 
 /// <summary>A row's own look (its rowStyle with defaults filled in). Runs only store what differs from this.</summary>

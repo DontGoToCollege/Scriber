@@ -183,6 +183,11 @@ public static class DocFile
 
     public static Doc FromJson(string json) => Normalize(JsonSerializer.Deserialize<Doc>(json, Compact)!);
 
+    /// <summary>One part of an outline as text and back, for undo.</summary>
+    public static string Write<T>(T part) => JsonSerializer.Serialize(part, Compact);
+
+    public static T Read<T>(string json) => JsonSerializer.Deserialize<T>(json, Compact)!;
+
     static readonly string[] StyleKeys = { "font-family", "font-size", "color", "font-weight", "font-style", "text-decoration" };
 
     static Doc Normalize(Doc d)

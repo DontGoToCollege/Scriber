@@ -106,10 +106,10 @@ public partial class MainWindow
     {
         var targets = _doc.Blocks.Where((b, i) => HasKids(i)).ToList();
         if (targets.Count == 0) return;
-        Mark();
-        foreach (var b in targets) b.Collapsed = collapse;
-        Commit();
-        RenderRows();
+        FoldChange(() =>
+        {
+            foreach (var b in targets) b.Collapsed = collapse;
+        });
         Toast(collapse ? "All rows collapsed" : "All rows expanded");
     }
 
@@ -123,11 +123,11 @@ public partial class MainWindow
     {
         var targets = _doc.Blocks.Where((b, i) => b.Level == level && HasKids(i)).ToList();
         if (targets.Count == 0) return;
-        Mark();
         bool collapse = targets.Any(b => !b.Collapsed);
-        foreach (var b in targets) b.Collapsed = collapse;
-        Commit();
-        RenderRows();
+        FoldChange(() =>
+        {
+            foreach (var b in targets) b.Collapsed = collapse;
+        });
     }
 
     void MoveSelected(int target, bool after)

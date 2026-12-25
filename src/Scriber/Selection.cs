@@ -18,8 +18,9 @@ public partial class MainWindow
         UpdateSelectionVisuals();
         if (_smoke || !_views.TryGetValue(id, out var v)) return;
         // at once, not queued: keys typed right after Enter or Tab must land in the new row
-        if (!v.Box.IsVisible) Rows.UpdateLayout();
-        v.Box.Focus();
+        var box = v.Box; // made now if the row had none
+        Rows.UpdateLayout(); // a new row or box must be laid out before focus and scrolling (nothing to do otherwise)
+        box.Focus();
         if (where == Caret.End) v.Box.CaretPosition = v.Box.Document.ContentEnd;
         else if (where == Caret.Start) v.Box.CaretPosition = v.Box.Document.ContentStart;
         v.Root.BringIntoView();
@@ -56,7 +57,7 @@ public partial class MainWindow
     void ClearTextSelection()
     {
         foreach (var v in _views.Values)
-            if (!v.Box.Selection.IsEmpty) v.Box.Selection.Select(v.Box.Selection.End, v.Box.Selection.End);
+            if (v.MadeBox is { Selection.IsEmpty: false } box) box.Selection.Select(box.Selection.End, box.Selection.End);
     }
 
     /// <summary>Selected rows that aren't inside another selected row, in order.</summary>

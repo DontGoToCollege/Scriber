@@ -29,9 +29,10 @@ foreach ($p in $running) {
 $dotnet = "C:\Program Files\dotnet\dotnet.exe"
 if (-not (Test-Path $dotnet)) { $dotnet = "dotnet" }
 
+# Uncompressed and precompiled: a much bigger exe (155 MB, was 63) that starts about a third sooner.
 Write-Host "Publishing Scriber $version (Release, win-x64, self-contained, single file)..." -ForegroundColor Cyan
 & $dotnet publish $proj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true `
-    -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o $out --nologo
+    -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=false -p:PublishReadyToRun=true -o $out --nologo
 if ($LASTEXITCODE -ne 0) { throw "publish failed" }
 $exe = Join-Path $out "$name.exe"
 

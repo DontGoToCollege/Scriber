@@ -15,10 +15,11 @@ public partial class MainWindow
 
     // ---------- drawing rows ----------
 
-    RowView CreateRow(Block b)
+    internal int _viewsCreated;   // for the self-check: rows are reused, not rebuilt
+
+    /// <summary>Everything a row's text box needs, once something asks for one.</summary>
+    void SetUpBox(RowView v, RichTextBox box)
     {
-        var v = new RowView { B = b };
-        var box = v.Box;
         box.Tag = v;
         box.BorderThickness = new Thickness(0);
         box.Background = Brushes.Transparent;
@@ -69,15 +70,16 @@ public partial class MainWindow
             PasteInto(v, e.DataObject, false);
         });
 
+        LoadBox(v);
+    }
+
+    RowView CreateRow(Block b)
+    {
+        _viewsCreated++;
+        var v = new RowView { B = b, SetUp = SetUpBox };
         v.Fold.Style = (Style)FindResource("Tool");
         v.Fold.Foreground = Br("#64748B");
-        v.Fold.Click += (_, _) =>
-        {
-            Mark();
-            v.B.Collapsed = !v.B.Collapsed;
-            Commit();
-            RenderRows();
-        };
+        v.Fold.Click += (_, _) => FoldChange(() => v.B.Collapsed = !v.B.Collapsed);
         v.Root.PreviewMouseLeftButtonDown += (_, e) => RowMouseDown(v, e);
         v.Root.MouseEnter += (_, _) =>
         {
@@ -100,11 +102,11 @@ public partial class MainWindow
         inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         Grid.SetColumn(v.Marker, 1);
-        Grid.SetColumn(box, 2);
+        Grid.SetColumn(v.Slot, 2);
         Grid.SetColumn(v.Badges, 3);
         inner.Children.Add(v.Fold);
         inner.Children.Add(v.Marker);
-        inner.Children.Add(box);
+        inner.Children.Add(v.Slot);
         inner.Children.Add(v.Badges);
         v.Main.Child = inner;
 
@@ -118,6 +120,7 @@ public partial class MainWindow
         outer.Children.Add(gutter);
         outer.Children.Add(v.Main);
         v.Root.Child = outer;
+        v.Root.Tag = v;
         LoadBox(v);
         return v;
     }
@@ -144,12 +147,14 @@ public partial class MainWindow
             if (!hidden) cut = b.Collapsed ? b.Level : null;
             for (int k = b.Level + 1; k < counts.Length; k++) counts[k] = 0;
             if (b.Type == "number") counts[b.Level]++;
-            if (!_views.TryGetValue(b.Id, out var v) || v.B != b) _views[b.Id] = v = CreateRow(b);
+            if (!_views.TryGetValue(b.Id, out var v)) _views[b.Id] = v = CreateRow(b);
+            else if (v.B != b) Rebind(v, b);
             live.Add(b.Id);
             UpdateRow(v, i, hidden, Math.Max(1, counts[b.Level]), HasKids(i), open.GetValueOrDefault(b.Id), done.GetValueOrDefault(b.Id));
             list.Add(v.Root);
         }
         foreach (var id in _views.Keys.Where(k => !live.Contains(k)).ToList()) _views.Remove(id);
+        Rows.InvalidateArrange(); // a layout pass follows, so OnScreen looks again even if nothing moved
 
         // move only what changed, so untouched rows keep their layout
         var keep = list.ToHashSet();
@@ -164,16 +169,32 @@ public partial class MainWindow
         UpdateSelectionVisuals();
     }
 
+    /// <summary>Undo and redo bring back the same row as a new object: its view stays, and its text is filled
+    /// again only if it differs.</summary>
+    void Rebind(RowView v, Block b)
+    {
+        var old = v.B;
+        v.B = b;
+        if (!SameText(old, b)) LoadBox(v);
+    }
+
+    internal static bool SameText(Block a, Block b) =>
+        a.Runs.Count == b.Runs.Count && a.Runs.Zip(b.Runs).All(x => x.First.Text == x.Second.Text && x.First.SameFormat(x.Second)) &&
+        (a.RowStyle?.Count ?? 0) == (b.RowStyle?.Count ?? 0) &&
+        (a.RowStyle?.All(kv => b.RowStyle?.GetValueOrDefault(kv.Key) == kv.Value) ?? true);
+
     void UpdateRow(RowView v, int i, bool hidden, int number, bool kids, int open, int done)
     {
         var b = v.B;
         v.Root.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
-        v.Num.Text = (i + 1).ToString();
+        v.Number = (i + 1).ToString(); // written when the row is on screen (OnScreen)
         v.Num.Visibility = _doc.ShowNumbers ? Visibility.Visible : Visibility.Hidden;
         v.Main.Margin = new Thickness(b.Level * 24, 0, 0, 0);
         v.Fold.Content = b.Collapsed ? "▸" : "▾";
         v.Fold.Visibility = kids ? Visibility.Visible : Visibility.Hidden;
         v.Marker.Text = b.Type == "bullet" ? "•" : b.Type == "number" ? number + "." : "";
+        if (v.Shown == (open, done)) return;
+        v.Shown = (open, done);
         v.Badges.Children.Clear();
         if (open > 0) v.Badges.Children.Add(Badge($"● {open}", "#FEF3C7", "#92400E", () => Review.OpenScope(b.Id, "open")));
         if (done > 0) v.Badges.Children.Add(Badge($"✓ {done}", "#DCFCE7", "#166534", () => Review.OpenScope(b.Id, "resolved")));
@@ -194,13 +215,13 @@ public partial class MainWindow
     {
         bool sel = _selected.Contains(v.B.Id);
         var palette = _doc.Colorway == "neon" ? Neon : Rainbow;
-        var accent = (Color)ColorConverter.ConvertFromString(palette[v.B.Level % palette.Length]);
+        var accent = palette[v.B.Level % palette.Length];
         double intensity = Math.Clamp(_doc.RowColorIntensity / 100, 0.15, 1);
         v.Root.Background = sel ? Br("#DBEAFE")
-            : _doc.ColoredRows ? new SolidColorBrush(Color.FromArgb((byte)(255 * (v.Hover ? .42 : .28) * intensity), accent.R, accent.G, accent.B))
+            : _doc.ColoredRows ? Br($"#{(byte)(255 * (v.Hover ? .42 : .28) * intensity):X2}{accent[1..]}") // cached: repainting an unchanged row costs nothing
             : v.Hover ? Br("#F8FAFC") : Brushes.Transparent;
         v.Root.BorderBrush = sel ? Br("#93C5FD") : Brushes.Transparent;
-        v.Main.BorderBrush = new SolidColorBrush(accent);
+        v.Main.BorderBrush = Br(accent);
         v.Main.BorderThickness = new Thickness(_doc.ColoredRows ? 5 : 0, 0, 0, 0);
     }
 
@@ -211,8 +232,14 @@ public partial class MainWindow
         Format.RefreshFormatControls();
     }
 
+    /// <summary>Fills the row's text from the document: the text box if the row has one, else its plain stand-in.</summary>
     internal void LoadBox(RowView v)
     {
+        if (v.MadeBox == null)
+        {
+            RowText.LoadPlain(v);
+            return;
+        }
         _loading = true;
         RowText.Load(v);
         _loading = false;

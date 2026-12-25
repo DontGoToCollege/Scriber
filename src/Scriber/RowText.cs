@@ -26,6 +26,21 @@ static class RowText
         doc.Blocks.Add(p);
     }
 
+    /// <summary>The stand-in for a row that has no text box yet. It must lay out like one, or scrolling would jump.</summary>
+    public static void LoadPlain(RowView v)
+    {
+        var st = RowFmt.Of(v.B);
+        if (v.Slot.Child is not TextBlock t) v.Slot.Child = t = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5.2, 7, 9.2, 7) };
+        t.FontFamily = new FontFamily(st.Font);
+        t.FontSize = st.Size;
+        t.FontWeight = st.Bold ? FontWeights.Bold : FontWeights.Normal;
+        t.FontStyle = st.Italic ? FontStyles.Italic : FontStyles.Normal;
+        t.Foreground = Br(st.Color);
+        t.Inlines.Clear();
+        t.Inlines.AddRange(Inlines(v.B, st));
+        if (v.B.Runs.Count == 0) t.Inlines.Add(new Run(" ")); // an empty row is still a line tall
+    }
+
     /// <summary>A row's runs as WPF inlines ("\n" becomes a line break). Underline can't be inherited, so the row's
     /// underline is set on each run.</summary>
     public static IEnumerable<Inline> Inlines(Block b, RowFmt st)

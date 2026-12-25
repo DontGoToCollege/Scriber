@@ -46,6 +46,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Format = new(this);
         Find = new(this);
+        new OnScreen(this).Wire();
         VersionText.Text = "Version " + AppInfo.Version;
         if (!smoke) WindowFrame.ApplyPlacement(this, _settings);
 

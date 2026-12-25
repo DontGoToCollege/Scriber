@@ -2,15 +2,15 @@ using System.Windows.Media;
 
 namespace Scriber;
 
-/// <summary>Undo and redo: whole-document snapshots, and grouping changes into one step.</summary>
+/// <summary>Undo and redo: making steps, going back and forth, and grouping changes into one step.</summary>
 public partial class MainWindow
 {
-    // Undo keeps whole-document snapshots (JSON), like 2.x. _committed is the state at the last undo step.
-    string _committed = "";
-    readonly List<string> _undo = new(), _redo = new();
+    // Undo keeps only what each step changed. _committed is the document as of the last step.
+    Snapshot _committed = Snapshot.Empty;
+    internal readonly List<Step> _undo = new(), _redo = new();
     bool _inStep;                    // several changes that undo as one step
 
-    string Core() => DocFile.ToJson(_doc);
+    Snapshot Core() => Snapshot.Take(_doc, _committed);
 
     /// <summary>Something changed: autosave soon (and make typing an undo step when it pauses).</summary>
     internal void Touch()
@@ -21,78 +21,85 @@ public partial class MainWindow
         _idle.Start();
     }
 
-    /// <summary>Typing since the last undo step becomes an undo step of its own.</summary>
+    /// <summary>Whatever changed since the last step (typing, or a change between Mark and Commit) becomes a step.</summary>
     void CommitTyping()
     {
-        var now = Core();
-        if (now == _committed) return;
-        PushUndo(_committed);
-        _committed = now;
-    }
-
-    /// <summary>Call before a change; Commit() after it.</summary>
-    internal void Mark()
-    {
         if (_inStep) return;
-        CommitTyping();
-        PushUndo(_committed);
-    }
-
-    internal void Commit()
-    {
-        _committed = Core();
-        Touch();
-        UpdateHistoryButtons();
-    }
-
-    void PushUndo(string snapshot)
-    {
-        if (_undo.Count == 0 || _undo[^1] != snapshot) _undo.Add(snapshot);
+        var now = Core();
+        var step = Step.Between(_committed, now);
+        _committed = now;
+        if (step == null) return;
+        _undo.Add(step);
         if (_undo.Count > 150) _undo.RemoveAt(0);
         _redo.Clear();
         UpdateHistoryButtons();
     }
 
-    internal void Undo()
+    /// <summary>Call before a change; Commit() after it.</summary>
+    internal void Mark() => CommitTyping();
+
+    internal void Commit()
     {
         CommitTyping();
-        var cur = Core();
-        while (_undo.Count > 0 && _undo[^1] == cur) _undo.RemoveAt(_undo.Count - 1);
-        if (_undo.Count == 0) return;
-        _redo.Add(cur);
-        var s = _undo[^1];
-        _undo.RemoveAt(_undo.Count - 1);
-        Restore(s);
+        Touch();
     }
 
-    internal void Redo()
+    internal void Undo() => Move(_undo, _redo, true);
+
+    internal void Redo() => Move(_redo, _undo, false);
+
+    void Move(List<Step> from, List<Step> to, bool back)
     {
         CommitTyping();
-        if (_redo.Count == 0) return;
-        _undo.Add(Core());
-        var s = _redo[^1];
-        _redo.RemoveAt(_redo.Count - 1);
-        Restore(s);
+        if (from.Count == 0) return;
+        var step = from[^1];
+        from.RemoveAt(from.Count - 1);
+        to.Add(step);
+        Restore(step.Apply(_committed, back));
     }
 
-    void Restore(string json)
+    /// <summary>Folding and unfolding is saved with the file but is not an undo step.</summary>
+    void FoldChange(Action change)
     {
-        _doc = DocFile.FromJson(json);
-        _committed = Core();
-        _active = _doc.Blocks[Math.Clamp(_anchor, 0, _doc.Blocks.Count - 1)].Id;
+        change();
+        Touch();
+        RenderRows();
+    }
+
+    void Restore(Snapshot to)
+    {
+        var before = _doc;
+        _doc = to.ToDoc(_doc, _committed);
+        _committed = to;
+        var target = History.Target(before, _doc);
+        if (target is { } t)
+        {
+            _active = t.Id;
+            OutlineTree.Reveal(_doc.Blocks, Index(t.Id));
+        }
+        else if (Index(_active) < 0) _active = _doc.Blocks[0].Id;
         _selected.Clear();
-        _selected.Add(_active);
+        _selected.Add(_active!);
         RenderRows();
         Review.RenderReview();
         SyncViewControls();
         UpdateHistoryButtons();
         Touch();
-        FocusRow(_active);
+        if (target is not { } at)
+        {
+            FocusRow(_active!, Caret.Keep);
+            return;
+        }
+        Rows.UpdateLayout(); // so the row's new place is known before scrolling to it
+        FocusRow(at.Id);
+        var v = _views[at.Id];
+        v.Box.CaretPosition = at.Caret < 0 ? v.Box.Document.ContentEnd : RowText.PointerAt(v.Box.Document, at.Caret);
+        v.Root.BringIntoView();
     }
 
     void UpdateHistoryButtons()
     {
-        UndoButton.IsEnabled = _undo.Count > 0 || Core() != _committed;
+        UndoButton.IsEnabled = _undo.Count > 0;
         RedoButton.IsEnabled = _redo.Count > 0;
     }
 
