@@ -141,8 +141,9 @@ sealed partial class SelfTest
         };
         byte[] New(Doc d) => [1];
         Check(!w.Exports.ExportTo(page, New) && File.ReadAllText(page) == Fixture2x, "an export never replaces an old saved page");
+        Check(!w._files.SaveTo(page) && File.ReadAllText(page) == Fixture2x, "nor does Save as");
         w._settings.AddImported(notes); // as left by an earlier run
-        Check(!w.Exports.ExportTo(notes, New) && !w._files.SaveTo(notes) && File.ReadAllText(notes) == "mine" && asked == 3,
+        Check(!w.Exports.ExportTo(notes, New) && !w._files.SaveTo(notes) && File.ReadAllText(notes) == "mine" && asked == 4,
             "nor a file imported before the restart");
         w._smokeAsk = null;
 

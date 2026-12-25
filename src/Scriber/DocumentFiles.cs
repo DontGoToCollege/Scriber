@@ -222,6 +222,8 @@ sealed class DocumentFiles(MainWindow w)
         }
         try
         {
+            // an old saved page holds an outline, also one that was never opened here
+            if (DocFile.IsSavedPage(file)) throw new IOException("It is an old saved page with an outline in it. Save under another name, as a .scriber file.");
             w._safety.BackUp(file); // whatever it replaces
             w._safety.Write(file);
         }
