@@ -64,7 +64,7 @@ static class Export
             };
             var marker = Marker(b, n);
             if (marker.Length > 0) p.Inlines.Add(new Run(marker) { Foreground = MainWindow.Br("#64748B") });
-            p.Inlines.AddRange(RowText.Inlines(b, st));
+            p.Inlines.AddRange(RowText.Inlines(b, st, MainWindow.Br)); // paper is light, whatever the screen is
             fd.Blocks.Add(p);
         }
         if (doc.Comments.Count == 0) return fd;

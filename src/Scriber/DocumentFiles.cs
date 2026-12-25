@@ -50,7 +50,10 @@ sealed class DocumentFiles(MainWindow w)
     {
         if (!w._instances.Claim(file))
         {
-            w._instances.ShowOther(file);
+            if (!w._instances.ShowOther(file)) // held by a copy with no window to bring forward
+                w.Later(() => w.Ask($"{Path.GetFileName(file)} was not opened: another copy of Scriber has it, but that copy has no " +
+                                    "window to show (it may be stuck).\n\nEnd Scriber in Task Manager or restart the PC, then open the file again.",
+                    MessageBoxButton.OK, MessageBoxImage.Warning));
             _discardDraft = false;
             return false;
         }

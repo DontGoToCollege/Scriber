@@ -29,6 +29,8 @@ public partial class MainWindow
     internal void Escape(bool review)
     {
         if (_chord) EndChord();
+        else if (Sheet.IsOpen) Sheet.Close();
+        else if (ViewPopup.IsOpen) ViewPopup.IsOpen = false;
         else if (ColorPopup.IsOpen) ColorPopup.IsOpen = false;
         else if (FindBar.Visibility == Visibility.Visible) Find.CloseFind();
         else if (_selected.Count > 1) FocusRow(_active != null && _selected.Contains(_active) ? _active : TargetRows()[0].Id, Caret.Keep);
@@ -44,6 +46,15 @@ public partial class MainWindow
         var row = (focus as RichTextBox)?.Tag as RowView;
         bool inTextBox = focus is TextBox;
         if (key is not (Key.Up or Key.Down)) _mover?.Forget();
+
+        if (key == Key.F1 || Sheet.IsOpen)
+        {
+            if (alt && key == Key.F4) return;
+            if (key == Key.F1) Sheet.Toggle();
+            else if (key == Key.Escape) Sheet.Close();
+            e.Handled = true; // nothing behind the sheet gets the key
+            return;
+        }
 
         if (alt && ctrl && !shift && key == Key.C)
         {
@@ -82,6 +93,18 @@ public partial class MainWindow
                 case Key.S:
                     if (shift) _files.SaveAs();
                     else _files.SaveNow();
+                    e.Handled = true;
+                    return;
+                case Key.D0 or Key.NumPad0:
+                    Look.SetZoom(1);
+                    e.Handled = true;
+                    return;
+                case Key.OemPlus or Key.Add:
+                    Look.SetZoom(Look.Zoom + 0.1);
+                    e.Handled = true;
+                    return;
+                case Key.OemMinus or Key.Subtract:
+                    Look.SetZoom(Look.Zoom - 0.1);
                     e.Handled = true;
                     return;
                 case Key.F:

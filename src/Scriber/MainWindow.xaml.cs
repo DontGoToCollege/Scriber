@@ -27,6 +27,9 @@ public partial class MainWindow : Window
     internal readonly ReviewPanel Review;
     internal readonly Finder Find;
     internal readonly Formatting Format;
+    internal readonly ViewOptions Look;
+    internal readonly CheatSheet Sheet;
+    bool _statusError;
     internal readonly Dictionary<string, RowView> _views = new();
     bool _loading;                 // filling a text box from the document
     internal readonly Backups _backups;
@@ -53,11 +56,13 @@ public partial class MainWindow : Window
         Settings.ReadOnly = smoke;
         if (smoke) PortablePaths.TempFolders = new[] { Path.Combine(PortablePaths.DataDir, "smoke-files", "temp") };
         _backups = new(smoke ? Path.Combine(PortablePaths.DataDir, "smoke-files", "backups") : PortablePaths.BackupDir);
+        Theme.Apply(!smoke && _settings.Dark);
         InitializeComponent();
+        Look = new(this);
+        Sheet = new(this);
         Format = new(this);
         Find = new(this);
         new OnScreen(this).Wire();
-        VersionText.Text = "Version " + AppInfo.Version;
         if (!smoke) WindowFrame.ApplyPlacement(this, _settings);
 
         _idle = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
@@ -100,9 +105,12 @@ public partial class MainWindow : Window
         Review = new(this);
         Review.Wire();
         Find.Wire();
+        Look.Wire();
+        Sheet.Wire();
         PreviewKeyDown += OnKey;
         Closing += OnClosing;
         if (!smoke) Loaded += (_, _) => StartWith(file);
+        if (!smoke) Look.Start();
     }
 
     internal Func<string, MessageBoxResult>? _smokeAsk; // the self-check's answer to a dialog
@@ -114,12 +122,17 @@ public partial class MainWindow : Window
         return IsVisible ? MessageBox.Show(this, text, AppInfo.Name, buttons, icon) : MessageBox.Show(text, AppInfo.Name, buttons, icon);
     }
 
-    internal void UpdateTitle() => Title = $"{(_path != null ? Path.GetFileNameWithoutExtension(_path) : "Untitled")} - {AppInfo.Name}";
+    internal void UpdateTitle()
+    {
+        Title = $"{(_path != null ? Path.GetFileNameWithoutExtension(_path) : "Untitled")} - {AppInfo.Name}";
+        SaveDraftButton.Visibility = _path == null ? Visibility.Visible : Visibility.Collapsed; // the way to make it a file
+    }
 
     internal void SetStatus(string text, bool error)
     {
         Status.Text = text;
-        Status.Foreground = error ? Brushes.Firebrick : Br("#64748B");
+        _statusError = error;
+        Status.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, error ? "Danger" : "Muted");
         Status.FontWeight = error ? FontWeights.SemiBold : FontWeights.Normal;
     }
 
@@ -130,6 +143,13 @@ public partial class MainWindow : Window
         ToastBorder.Visibility = Visibility.Visible;
         _toastTimer.Stop();
         _toastTimer.Start();
+    }
+
+    /// <summary>A message that waits until what's loaded has been drawn, so it isn't asked over a blank window.</summary>
+    internal void Later(Action say)
+    {
+        if (_smoke) say();
+        else Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, say);
     }
 
     internal static string S(int n) => n == 1 ? "" : "s";

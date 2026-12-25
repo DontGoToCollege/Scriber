@@ -158,9 +158,12 @@ sealed class FileSafety(MainWindow w)
         w.LoadDocument(d, null, null);
         w.SetStatus("⚠ Opened from a temporary folder: save it somewhere safe.", true);
         w.Touch(); // Scriber keeps its own copy whatever the answer
-        if (w.Ask($"{name} was opened from a temporary folder (such as an email attachment or a zip file), which can be " +
-                  "emptied at any time.\n\nSave it somewhere safe now?\n\nNo keeps it as an unsaved outline in Scriber's own folder.",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
-            w._files.SaveAs(name);
+        w.Later(() =>
+        {
+            if (w.Ask($"{name} was opened from a temporary folder (such as an email attachment or a zip file), which can be " +
+                      "emptied at any time.\n\nSave it somewhere safe now?\n\nNo keeps it as an unsaved outline in Scriber's own folder.",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+                w._files.SaveAs(name);
+        });
     }
 }

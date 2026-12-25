@@ -13,6 +13,10 @@ public sealed class Settings
     public double Width { get; set; } = 1400;
     public double Height { get; set; } = 900;
     public bool Maximized { get; set; }
+    public bool Dark { get; set; }
+    public double Zoom { get; set; } = 1;
+    public bool Compact { get; set; }
+    public double ReviewWidth { get; set; } = 380;
     public string ReviewerName { get; set; } = "";
     public List<string> Recent { get; set; } = new();
     /// <summary>The file (or unsaved draft) that was open last.</summary>

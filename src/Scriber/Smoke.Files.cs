@@ -323,9 +323,10 @@ sealed partial class SelfTest
         DocFile.Save(DocOf("mine"), mine);
         w.LoadDocument(DocFile.Load(mine), mine, null);
         Check(!other.Claim(mine) && !other.Claim(mine.ToUpperInvariant()) && other.Claim(theirs), "the open file is held, however its path is written");
-        Check(!w._files.OpenPath(theirs) && w._path == mine && !other.Claim(mine), "a file open in another window is not opened twice");
         var told = "";
         w._smokeAsk = t => { told = t; return MessageBoxResult.OK; };
+        Check(!w._files.OpenPath(theirs) && w._path == mine && !other.Claim(mine), "a file open in another window is not opened twice");
+        Check(told.Contains("no window"), "and if that copy has no window to show, it says so");
         Check(!w._files.SaveTo(theirs) && told.Contains("another Scriber window") && TextOf(theirs) == "theirs" && w._path == mine,
               "Save as cannot write over another window's file");
         w._smokeAsk = null;

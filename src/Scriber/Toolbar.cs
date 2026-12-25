@@ -5,10 +5,12 @@ using System.Windows.Controls.Primitives;
 
 namespace Scriber;
 
-/// <summary>The toolbar, the File menu and the view settings.</summary>
+/// <summary>The toolbar, the File menu and the document's own view settings.</summary>
 public partial class MainWindow
 {
-    void ShowFileMenu()
+    void ShowFileMenu() => FileMenu().IsOpen = true;
+
+    internal ContextMenu FileMenu()
     {
         var m = new ContextMenu { PlacementTarget = FileButton, Placement = PlacementMode.Bottom };
         MenuItem Item(string text, string? keys, Action click)
@@ -45,7 +47,7 @@ public partial class MainWindow
         FileType.AddMenuItems(m, Item);
         m.Items.Add(new Separator());
         m.Items.Add(Item("Exit", "Alt+F4", Close));
-        m.IsOpen = true;
+        return m;
     }
 
     // ---------- toolbar ----------
@@ -53,7 +55,7 @@ public partial class MainWindow
     void WireToolbar()
     {
         FileButton.Click += (_, _) => ShowFileMenu();
-        SaveButton.Click += (_, _) => _files.SaveNow();
+        SaveDraftButton.Click += (_, _) => _files.SaveNow();
         ReviewToggle.Click += (_, _) => Review.ToggleReview();
         UndoButton.Click += (_, _) => Undo();
         RedoButton.Click += (_, _) => Redo();
@@ -77,8 +79,9 @@ public partial class MainWindow
             var b = new Button
             {
                 Style = (Style)FindResource("Tool"), Width = 24, Height = 24, MinWidth = 24, Margin = new Thickness(2),
-                Background = Br(c), BorderBrush = Br("#CBD5E1"), BorderThickness = new Thickness(1), ToolTip = c,
+                Background = Br(c), BorderThickness = new Thickness(1), ToolTip = c,
             };
+            b.SetResourceReference(System.Windows.Controls.Control.BorderBrushProperty, "Faint");
             System.Windows.Automation.AutomationProperties.SetName(b, c); // a name for screen readers and UI Automation
             b.Click += (_, _) =>
             {
@@ -110,11 +113,8 @@ public partial class MainWindow
             Touch(); // becomes one undo step once the slider stops moving
             RenderRows();
         };
-        ColorwayBox.ItemsSource = new[] { "Rainbow", "Neon" };
-        ColorwayBox.SelectionChanged += (_, _) =>
-        {
-            if (!_syncing) ChangeView(() => _doc.Colorway = ColorwayBox.SelectedIndex == 1 ? "neon" : "rainbow");
-        };
+        RainbowChoice.Click += (_, _) => ChangeView(() => _doc.Colorway = "rainbow");
+        NeonChoice.Click += (_, _) => ChangeView(() => _doc.Colorway = "neon");
         TitleBox.TextChanged += (_, _) =>
         {
             if (_syncing) return;
@@ -139,7 +139,8 @@ public partial class MainWindow
         NumbersCheck.IsChecked = _doc.ShowNumbers;
         ColoredCheck.IsChecked = _doc.ColoredRows;
         IntensitySlider.Value = _doc.RowColorIntensity;
-        ColorwayBox.SelectedIndex = _doc.Colorway == "neon" ? 1 : 0;
+        NeonChoice.IsChecked = _doc.Colorway == "neon";
+        RainbowChoice.IsChecked = _doc.Colorway != "neon";
         if (TitleBox.Text != _doc.Title) TitleBox.Text = _doc.Title;
         _syncing = false;
         Format.RefreshFormatControls();

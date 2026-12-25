@@ -1,5 +1,3 @@
-using System.Windows.Media;
-
 namespace Scriber;
 
 /// <summary>Undo and redo: making steps, going back and forth, and grouping changes into one step.</summary>
@@ -16,7 +14,7 @@ public partial class MainWindow
     internal void Touch()
     {
         _dirty = true;
-        if (Status.Foreground != Brushes.Firebrick) SetStatus("Saving…", false);
+        if (!_statusError) SetStatus("Saving…", false);
         _idle.Stop();
         _idle.Start();
     }

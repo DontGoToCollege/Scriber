@@ -1,3 +1,5 @@
+using System.IO;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -36,9 +38,9 @@ static class RowText
         doc.FontSize = st.Size;
         doc.FontWeight = st.Bold ? FontWeights.Bold : FontWeights.Normal;
         doc.FontStyle = st.Italic ? FontStyles.Italic : FontStyles.Normal;
-        doc.Foreground = Br(st.Color);
+        doc.Foreground = Theme.Ink(st.Color);
         var p = new Paragraph { Margin = new Thickness(0) };
-        p.Inlines.AddRange(Inlines(v.B, st));
+        p.Inlines.AddRange(Inlines(v.B, st, Theme.Ink));
         if (p.Inlines.Count == 0 && st.Underline) p.Inlines.Add(new Run("") { TextDecorations = TextDecorations.Underline });
         doc.Blocks.Clear();
         doc.Blocks.Add(p);
@@ -48,20 +50,21 @@ static class RowText
     public static void LoadPlain(RowView v)
     {
         var st = RowFmt.Of(v.B);
-        if (v.Slot.Child is not TextBlock t) v.Slot.Child = t = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(5.2, 7, 9.2, 7) };
+        if (v.Slot.Child is not TextBlock t) v.Slot.Child = t = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        t.Margin = new Thickness(5.2, v.Pad, 9.2, v.Pad);
         t.FontFamily = new FontFamily(st.Font);
         t.FontSize = st.Size;
         t.FontWeight = st.Bold ? FontWeights.Bold : FontWeights.Normal;
         t.FontStyle = st.Italic ? FontStyles.Italic : FontStyles.Normal;
-        t.Foreground = Br(st.Color);
+        t.Foreground = Theme.Ink(st.Color);
         t.Inlines.Clear();
-        t.Inlines.AddRange(Inlines(v.B, st));
+        t.Inlines.AddRange(Inlines(v.B, st, Theme.Ink));
         if (v.B.Runs.Count == 0) t.Inlines.Add(new Run(" ")); // an empty row is still a line tall
     }
 
     /// <summary>A row's runs as WPF inlines ("\n" becomes a line break). Underline can't be inherited, so the row's
     /// underline is set on each run.</summary>
-    public static IEnumerable<Inline> Inlines(Block b, RowFmt st)
+    public static IEnumerable<Inline> Inlines(Block b, RowFmt st, Func<string, Brush> ink)
     {
         foreach (var r in b.Runs)
         {
@@ -75,7 +78,7 @@ static class RowText
                 if (r.Italic is bool it) run.FontStyle = it ? FontStyles.Italic : FontStyles.Normal;
                 if (r.Font != null) run.FontFamily = new FontFamily(r.Font);
                 if (r.Size is double s) run.FontSize = s;
-                if (r.Color != null) run.Foreground = Br(r.Color);
+                if (r.Color != null) run.Foreground = ink(r.Color);
                 if (r.Underline ?? st.Underline) run.TextDecorations = TextDecorations.Underline;
                 yield return run;
             }
@@ -113,7 +116,7 @@ static class RowText
             bool italic = r.FontStyle != FontStyles.Normal;
             var font = Html.FirstFamily(r.FontFamily.Source) ?? st.Font;
             double size = Math.Round(r.FontSize * 2) / 2;
-            var color = r.Foreground is SolidColorBrush b ? Hex.Of(b.Color) : st.Color;
+            var color = Theme.DocumentColor(r.Foreground) ?? st.Color; // never a dark-mode shade
             bool underline = false;
             for (DependencyObject? d = r; d is TextElement t; d = t.Parent)
                 if ((t is Inline i ? i.TextDecorations : (t as Paragraph)?.TextDecorations) is { } deco &&
@@ -128,6 +131,32 @@ static class RowText
                 Size = Math.Abs(size - st.Size) > 0.1 ? size : null,
                 Color = color != st.Color ? color : null,
             };
+        }
+    }
+
+    /// <summary>Selected text copied or dragged out of a box carries the box's brushes. In dark mode its rich formats
+    /// are made again from the document, in the document's own colors.</summary>
+    public static void CopyInDocumentColors(RowView v, IDataObject data)
+    {
+        if (!Theme.Dark) return;
+        var (doc, sel) = (v.Box.Document, v.Box.Selection);
+        var (head, _) = TextRun.Split(v.B.Runs, CharOffset(doc, sel.End));
+        var (_, picked) = TextRun.Split(head, CharOffset(doc, sel.Start));
+        var st = RowFmt.Of(v.B);
+        var p = new Paragraph();
+        p.Inlines.AddRange(Inlines(new Block { Runs = picked, RowStyle = v.B.RowStyle }, st, Br));
+        var copy = new FlowDocument(p)
+        {
+            FontFamily = doc.FontFamily, FontSize = st.Size, FontWeight = doc.FontWeight, FontStyle = doc.FontStyle, Foreground = Br(st.Color), TextAlignment = doc.TextAlignment,
+        };
+        var range = new System.Windows.Documents.TextRange(copy.ContentStart, copy.ContentEnd);
+        foreach (var format in new[] { DataFormats.Rtf, DataFormats.Xaml, DataFormats.XamlPackage })
+        {
+            if (!data.GetDataPresent(format, false)) continue;
+            var stream = new MemoryStream();
+            range.Save(stream, format);
+            stream.Position = 0;
+            data.SetData(format, format == DataFormats.XamlPackage ? stream : Encoding.UTF8.GetString(stream.ToArray()));
         }
     }
 

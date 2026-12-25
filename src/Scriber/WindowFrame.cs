@@ -12,19 +12,23 @@ static class WindowFrame
     static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
     [DllImport("user32.dll")]
     static extern uint GetDpiForSystem();
+    [DllImport("user32.dll")]
+    static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
 
-    /// <summary>Title bar in the app's own colors (Windows 11; older Windows keeps its default bar).</summary>
+    /// <summary>Title bar in the app's own colors (Windows 11), or at least dark in dark mode (Windows 10).</summary>
     public static void SetTitleBarColors(Window window)
     {
         var hwnd = new WindowInteropHelper(window).Handle;
-        var bg = (Color)ColorConverter.ConvertFromString(AppInfo.Background);
-        var text = (Color)ColorConverter.ConvertFromString(AppInfo.Text);
-        int dark = 0;
+        if (hwnd == IntPtr.Zero) return; // not on screen (yet)
+        var bg = Theme.Of("Bg").Color;
+        var text = Theme.Of("Text").Color;
+        int dark = Theme.Dark ? 1 : 0;
         int caption = bg.R | (bg.G << 8) | (bg.B << 16);
         int captionText = text.R | (text.G << 8) | (text.B << 16);
         DwmSetWindowAttribute(hwnd, 20 /* dark mode */, ref dark, sizeof(int));
         DwmSetWindowAttribute(hwnd, 35 /* caption color */, ref caption, sizeof(int));
         DwmSetWindowAttribute(hwnd, 36 /* caption text */, ref captionText, sizeof(int));
+        SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, 0x37 /* redraw the frame only: no move, size, z-order or activation */);
     }
 
     public static void ApplyPlacement(Window window, Settings settings)

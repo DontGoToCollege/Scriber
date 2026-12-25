@@ -65,7 +65,7 @@ sealed class Formatting(MainWindow w)
     public void ApplyColor(string hex, bool remember)
     {
         if (remember) w._doc.LastTextColor = hex;
-        if (!FormatSelection(TextElement.ForegroundProperty, Br(hex))) FormatRows("color", hex, r => r.Color = null);
+        if (!FormatSelection(TextElement.ForegroundProperty, Theme.Ink(hex))) FormatRows("color", hex, r => r.Color = null);
     }
 
     bool FormatSelection(DependencyProperty dp, object value)
@@ -124,6 +124,6 @@ sealed class Formatting(MainWindow w)
         w.FontBox.SelectedItem = MainWindow.Fonts.FirstOrDefault(x => string.Equals(x, font, StringComparison.OrdinalIgnoreCase));
         w.SizeBox.SelectedItem = size is double s && Sizes.Contains((int)s) && s % 1 == 0 ? (int)s : null;
         w._syncing = false;
-        w.ColorSwatch.Background = Br(w._doc.LastTextColor);
+        w.ColorSwatch.Background = Br(w._doc.LastTextColor); // the document's color, not its dark-mode shade
     }
 }

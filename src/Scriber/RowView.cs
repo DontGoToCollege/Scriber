@@ -9,24 +9,22 @@ namespace Scriber;
 sealed class RowView
 {
     public required Block B;
-    public readonly Border Root = new() { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), MinHeight = 40, Margin = new Thickness(0, 0, 0, 1) };
-    public readonly Border Main = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(4, 0, 0, 0) };
+    public readonly Border Root = new() { CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 1) };
+    public readonly Border Main = new() { CornerRadius = new CornerRadius(5), Padding = new Thickness(1, 0, 0, 0) };
+    public readonly Guides Guides = new() { Margin = new Thickness(0, -2, 0, -2) };
     public readonly TextBlock Num = new()
     {
-        Width = 30, TextAlignment = TextAlignment.Right, Margin = new Thickness(0, 11, 0, 0), FontFamily = new FontFamily("Consolas"),
-        FontSize = 12, Foreground = MainWindow.Br("#94A3B8"),
+        Width = 28, TextAlignment = TextAlignment.Right, FontFamily = new FontFamily("Consolas"), FontSize = 12,
     };
     public readonly TextBlock Handle = new()
     {
-        Text = "⋮", Width = 18, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 8, 0, 0), FontWeight = FontWeights.Bold,
-        FontSize = 16, Foreground = MainWindow.Br("#94A3B8"), Background = Brushes.Transparent, Cursor = Cursors.SizeAll,
+        Text = "⋮", Width = 18, TextAlignment = TextAlignment.Center, FontWeight = FontWeights.Bold, FontSize = 16, Background = Brushes.Transparent, Cursor = Cursors.SizeAll,
         ToolTip = "Drag selected rows",
     };
-    public readonly Button Fold = new() { Width = 24, Height = 30, MinWidth = 24, FontSize = 12, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0) };
+    public readonly Button Fold = new() { VerticalAlignment = VerticalAlignment.Top };
     public readonly TextBlock Marker = new()
     {
-        MinWidth = 22, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 7, 2, 0), FontSize = 16,
-        Foreground = MainWindow.Br("#64748B"), VerticalAlignment = VerticalAlignment.Top,
+        MinWidth = 18, TextAlignment = TextAlignment.Center, FontSize = 16, VerticalAlignment = VerticalAlignment.Top,
     };
     public readonly Decorator Slot = new(); // the row's text: a plain TextBlock until the box is needed
     public required Action<RowView, RichTextBox> SetUp;
@@ -43,10 +41,55 @@ sealed class RowView
             return MadeBox;
         }
     }
-    public readonly StackPanel Badges = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4, 7, 4, 0) };
+    public readonly StackPanel Badges = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
     public bool Hover;
+    public double Pad = 7;           // space above and below the text; less with compact spacing
+
+    /// <summary>Spaces the row's parts around its first line of text.</summary>
+    public void Space(double pad)
+    {
+        Pad = pad;
+        Root.MinHeight = pad * 2 + 26;
+        Num.Margin = new Thickness(0, pad + 4, 0, 0);
+        Handle.Margin = new Thickness(0, pad, 0, 0);
+        Fold.Margin = new Thickness(0, pad - 1, 0, 0);
+        Marker.Margin = new Thickness(0, pad, 2, 0);
+        Badges.Margin = new Thickness(4, pad, 4, 0);
+        if (MadeBox != null) MadeBox.Padding = new Thickness(0, pad, 4, pad);
+        else if (Slot.Child is TextBlock stand) stand.Margin = new Thickness(5.2, pad, 9.2, pad);
+    }
     public (int open, int done) Shown; // the comment badges now on the row
     public string Number = "";         // the row number, put in Num when the row is on screen
+}
+
+/// <summary>The thin lines that show which rows are under which: one for every level above the row's own.</summary>
+sealed class Guides : FrameworkElement
+{
+    static readonly DependencyProperty LineProperty = DependencyProperty.Register(
+        "Line", typeof(Brush), typeof(Guides), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+    int _level;
+
+    public Guides()
+    {
+        IsHitTestVisible = false;
+        SetResourceReference(LineProperty, "Guide");
+    }
+
+    public int Level
+    {
+        set
+        {
+            if (_level == value) return;
+            _level = value;
+            InvalidateVisual();
+        }
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        for (int k = 0; k < _level; k++)
+            dc.DrawRectangle((Brush?)GetValue(LineProperty), null, new Rect(k * MainWindow.Indent + 9, 0, 1, ActualHeight));
+    }
 }
 
 /// <summary>A row's own look (its rowStyle with defaults filled in). Runs only store what differs from this.</summary>

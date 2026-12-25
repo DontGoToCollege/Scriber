@@ -10,8 +10,11 @@ namespace Scriber;
 /// <summary>Drawing the rows: creating each row's view, bringing the screen in line with the document, and painting.</summary>
 public partial class MainWindow
 {
-    static readonly string[] Rainbow = { "#ef4444", "#f97316", "#eab308", "#22c55e", "#06b6d4", "#3b82f6", "#8b5cf6", "#ec4899" };
+    static readonly string[] Rainbow = { "#f08c8c", "#f5a867", "#e8c65a", "#6cc98a", "#55c2d4", "#74a7ee", "#a794ee", "#e88cbc" };
     static readonly string[] Neon = { "#ff00a8", "#8b00ff", "#00e5ff", "#00ff66", "#d7ff00", "#ffea00", "#ff6b00", "#ff1493" };
+    internal const double Indent = 24; // how far one level moves a row
+    /// <summary>The width left of the levels: the drag handle, and the row number when shown.</summary>
+    double Gutter => _doc.ShowNumbers ? 46 : 18;
 
     // ---------- drawing rows ----------
 
@@ -23,7 +26,8 @@ public partial class MainWindow
         box.Tag = v;
         box.BorderThickness = new Thickness(0);
         box.Background = Brushes.Transparent;
-        box.Padding = new Thickness(0, 7, 4, 7);
+        box.Padding = new Thickness(0, v.Pad, 4, v.Pad);
+        box.SetResourceReference(System.Windows.Controls.Primitives.TextBoxBase.CaretBrushProperty, "Text");
         box.AcceptsTab = false;
         box.IsUndoEnabled = false; // undo is the document's (structure and comments too)
         box.IsInactiveSelectionHighlightEnabled = true; // drops are the outline's (Clip.cs), not the box's
@@ -70,6 +74,7 @@ public partial class MainWindow
             e.CancelCommand();
             PasteInto(v, e.DataObject, false);
         });
+        DataObject.AddCopyingHandler(box, (_, e) => RowText.CopyInDocumentColors(v, e.DataObject));
 
         LoadBox(v);
     }
@@ -79,7 +84,15 @@ public partial class MainWindow
         _viewsCreated++;
         var v = new RowView { B = b, SetUp = SetUpBox };
         v.Fold.Style = (Style)FindResource("Tool");
-        v.Fold.Foreground = Br("#64748B");
+        v.Fold.Width = v.Fold.MinWidth = 18;
+        v.Fold.Height = 24;
+        v.Fold.Padding = new Thickness(0);
+        v.Fold.FontSize = 9;
+        v.Fold.FontFamily = (FontFamily)FindResource("Icons");
+        v.Fold.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "Muted");
+        v.Num.SetResourceReference(TextBlock.ForegroundProperty, "Faint");
+        v.Handle.SetResourceReference(TextBlock.ForegroundProperty, "Faint");
+        v.Marker.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         v.Fold.Click += (_, _) => FoldChange(() => v.B.Collapsed = !v.B.Collapsed);
         v.Root.PreviewMouseLeftButtonDown += (_, e) => RowMouseDown(v, e);
         v.Root.MouseEnter += (_, _) =>
@@ -112,16 +125,19 @@ public partial class MainWindow
         v.Main.Child = inner;
 
         var outer = new Grid();
-        outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
+        outer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         outer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var gutter = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent };
         gutter.Children.Add(v.Num);
         gutter.Children.Add(v.Handle);
         Grid.SetColumn(v.Main, 1);
+        Grid.SetColumn(v.Guides, 1);
         outer.Children.Add(gutter);
+        outer.Children.Add(v.Guides);
         outer.Children.Add(v.Main);
         v.Root.Child = outer;
         v.Root.Tag = v;
+        v.Space(Look.Pad);
         LoadBox(v);
         return v;
     }
@@ -189,25 +205,29 @@ public partial class MainWindow
         var b = v.B;
         v.Root.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
         v.Number = (i + 1).ToString(); // written when the row is on screen (OnScreen)
-        v.Num.Visibility = _doc.ShowNumbers ? Visibility.Visible : Visibility.Hidden;
-        v.Main.Margin = new Thickness(b.Level * 24, 0, 0, 0);
-        v.Fold.Content = b.Collapsed ? "▸" : "▾";
+        v.Num.Visibility = _doc.ShowNumbers ? Visibility.Visible : Visibility.Collapsed;
+        if (v.Pad != Look.Pad) v.Space(Look.Pad);
+        v.Main.Margin = new Thickness(b.Level * Indent, 0, 0, 0);
+        v.Guides.Level = b.Level;
+        v.Fold.Content = b.Collapsed ? "\uE76C" : "\uE70D";
         v.Fold.Visibility = kids ? Visibility.Visible : Visibility.Hidden;
         v.Marker.Text = b.Type == "bullet" ? "•" : b.Type == "number" ? number + "." : "";
         if (v.Shown == (open, done)) return;
         v.Shown = (open, done);
         v.Badges.Children.Clear();
-        if (open > 0) v.Badges.Children.Add(Badge($"● {open}", "#FEF3C7", "#92400E", () => Review.OpenScope(b.Id, "open")));
-        if (done > 0) v.Badges.Children.Add(Badge($"✓ {done}", "#DCFCE7", "#166534", () => Review.OpenScope(b.Id, "resolved")));
+        if (open > 0) v.Badges.Children.Add(Badge($"● {open}", "OpenBadgeBg", "OpenBadgeFg", () => Review.OpenScope(b.Id, "open")));
+        if (done > 0) v.Badges.Children.Add(Badge($"✓ {done}", "DoneBadgeBg", "DoneBadgeFg", () => Review.OpenScope(b.Id, "resolved")));
     }
 
     Button Badge(string text, string bg, string fg, Action click)
     {
         var b = new Button
         {
-            Content = text, Style = (Style)FindResource("Small"), Background = Br(bg), Foreground = Br(fg), BorderThickness = new Thickness(0),
+            Content = text, Style = (Style)FindResource("Small"), BorderThickness = new Thickness(0),
             FontSize = 11, Padding = new Thickness(7, 2, 7, 2), Margin = new Thickness(2, 0, 0, 0), ToolTip = "Show this row's comments",
         };
+        b.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, bg);
+        b.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, fg);
         b.Click += (_, _) => click();
         return b;
     }
@@ -218,12 +238,13 @@ public partial class MainWindow
         var palette = _doc.Colorway == "neon" ? Neon : Rainbow;
         var accent = palette[v.B.Level % palette.Length];
         double intensity = Math.Clamp(_doc.RowColorIntensity / 100, 0.15, 1);
-        v.Root.Background = sel ? Br("#DBEAFE")
-            : _doc.ColoredRows ? Br($"#{(byte)(255 * (v.Hover ? .42 : .28) * intensity):X2}{accent[1..]}") // cached: repainting an unchanged row costs nothing
-            : v.Hover ? Br("#F8FAFC") : Brushes.Transparent;
-        v.Root.BorderBrush = sel ? Br("#93C5FD") : Brushes.Transparent;
+        double tint = (v.Hover ? .30 : .19) * intensity * (Theme.Dark ? .8 : 1);
+        v.Root.Background = sel ? Theme.Of("AccentSoft")
+            : _doc.ColoredRows ? Br($"#{(byte)(255 * tint):X2}{accent[1..]}") // cached: repainting an unchanged row costs nothing
+            : v.Hover ? Theme.Of("Subtle") : Brushes.Transparent;
+        v.Root.BorderBrush = sel ? Theme.Of("AccentBorder") : Brushes.Transparent;
         v.Main.BorderBrush = Br(accent);
-        v.Main.BorderThickness = new Thickness(_doc.ColoredRows ? 5 : 0, 0, 0, 0);
+        v.Main.BorderThickness = new Thickness(_doc.ColoredRows ? 3 : 0, 0, 0, 0);
     }
 
     internal void UpdateSelectionVisuals()

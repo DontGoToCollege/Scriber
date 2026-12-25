@@ -13,7 +13,9 @@ sealed class OnScreen(MainWindow w)
     void Show()
     {
         if (w.OutlineScroll.ViewportHeight <= 0 || !w.Rows.IsArrangeValid) return; // not laid out: every row would seem in view
-        double top = w.OutlineScroll.VerticalOffset - Margin, bottom = w.OutlineScroll.VerticalOffset + w.OutlineScroll.ViewportHeight + Margin;
+        // the scroller counts zoomed pixels, the rows their own
+        double offset = w.OutlineScroll.VerticalOffset / w.Look.Zoom, height = w.OutlineScroll.ViewportHeight / w.Look.Zoom;
+        double top = offset - Margin, bottom = offset + height + Margin;
         foreach (FrameworkElement root in w.Rows.Children)
         {
             if (root.Visibility != Visibility.Visible || root.ActualHeight == 0) continue; // hidden, or new and not laid out

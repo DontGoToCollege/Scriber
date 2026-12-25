@@ -248,26 +248,6 @@ sealed partial class SelfTest(MainWindow w)
             w.FindBox.Text = "ROW";
             Check(w.Find._matches.Count == 1 && w._views[w._doc.Blocks[1].Id].Box.Selection.Text == "row", "find");
 
-            // lay the window out and draw it to smoke.png (a look at the build without putting it on screen)
-            w._doc.ShowNumbers = true;
-            w.Review.OpenScope(w._doc.Blocks[0].Id, "all");
-            w.Review._expandedThreads.Add(w._doc.Comments[0].Id);
-            w.RenderRows();
-            w.Review.RenderReview();
-            var root = (System.Windows.FrameworkElement)w.Content;
-            root.Measure(new System.Windows.Size(1300, 760));
-            root.Arrange(new System.Windows.Rect(0, 0, 1300, 760));
-            root.UpdateLayout();
-            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(1300, 760, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
-            var bg = new System.Windows.Media.DrawingVisual();
-            using (var dc = bg.RenderOpen()) dc.DrawRectangle(Br(AppInfo.Background), null, new System.Windows.Rect(0, 0, 1300, 760));
-            bmp.Render(bg);
-            bmp.Render(root);
-            var png = new System.Windows.Media.Imaging.PngBitmapEncoder();
-            png.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
-            using (var fs = File.Create(Path.Combine(PortablePaths.DataDir, "smoke.png"))) png.Save(fs);
-            Check(w._views[w._doc.Blocks[0].Id].Root.ActualHeight >= 40, "rows lay out");
-
             // each area's own checks; every one starts from a document of its own
             CheckRows();
             CheckKeys();

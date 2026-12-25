@@ -18,6 +18,8 @@ static class ConflictDialog
             Owner = owner, ShowInTaskbar = owner == null,
             WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
         };
+        window.SetResourceReference(Window.BackgroundProperty, "Bg");
+        window.SetResourceReference(Window.ForegroundProperty, "Text");
         var panel = new StackPanel { Margin = new Thickness(20), Width = 440 };
         panel.Children.Add(new TextBlock
         {
@@ -33,7 +35,11 @@ static class ConflictDialog
             ("Not now (don't save yet)", ConflictChoice.NotNow),
         })
         {
-            var button = new Button { Content = text, Margin = new Thickness(0, 8, 0, 0), Padding = new Thickness(10, 5, 10, 5), IsCancel = c == ConflictChoice.NotNow };
+            var button = new Button
+            {
+                Content = text, Style = (Style)Application.Current.FindResource("Btn"), Focusable = true, Margin = new Thickness(0, 8, 0, 0),
+                Padding = new Thickness(10, 5, 10, 5), IsCancel = c == ConflictChoice.NotNow,
+            };
             button.Click += (_, _) =>
             {
                 choice = c;

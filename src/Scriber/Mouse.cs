@@ -118,7 +118,7 @@ public partial class MainWindow
         UpdateSelectionVisuals();
         if (inBox) return;
         e.Handled = true;
-        if (e.GetPosition(v.Root).X < 48) Keyboard.Focus(OutlineScroll);
+        if (e.GetPosition(v.Root).X < Gutter) Keyboard.Focus(OutlineScroll);
         else FocusRow(v.B.Id);
     }
 
@@ -168,7 +168,7 @@ public partial class MainWindow
         if (i < 0) return;
         _dropIndex = i;
         _dropAfter = LowerHalf(i, at.Y);
-        _dropSideways = (int)Math.Round((at.X - _dragX) / 24); // a level is 24 wide
+        _dropSideways = (int)Math.Round((at.X - _dragX) / Indent);
         var first = _doc.Blocks[_dragRoots[0]];
         if (OutlineTree.PlanMove(_doc.Blocks, _selected, i, _dropAfter, _dropSideways) is { } plan)
             ShowDropLine(at.Y, plan.First(x => x.Row == first).Level); // the line starts where the rows would
@@ -238,7 +238,7 @@ public partial class MainWindow
         if (i < 0) return;
         var root = _views[_doc.Blocks[i].Id].Root;
         var top = root.TranslatePoint(new Point(), Rows).Y;
-        double left = 48 + level * 24;
+        double left = Gutter + level * Indent;
         Canvas.SetLeft(DropLine, left);
         DropLine.Width = Math.Max(0, Rows.ActualWidth - left);
         Canvas.SetTop(DropLine, (LowerHalf(i, y) ? top + root.ActualHeight : top) - 1.5);

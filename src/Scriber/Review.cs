@@ -12,11 +12,13 @@ sealed class ReviewPanel(MainWindow w)
     string _filter = "open";
     string? _scope, _addMode;                // one row's comments / adding comments to one row
     readonly List<string> _session = new(); // comments added since "Add comments" opened
-    readonly HashSet<string> _expandedRows = new(), _openBoxes = new();
-    internal readonly HashSet<string> _expandedThreads = new();
+    // rows and threads are open until closed by hand
+    readonly HashSet<string> _closedRows = new(), _openBoxes = new();
+    internal readonly HashSet<string> _closedThreads = new();
     internal readonly Dictionary<string, string> _drafts = new(); // unsent text, kept when the panel hides or redraws
     string? _focusAfterRender;
-    bool _settingComposer;
+    bool _settingComposer, _naming; // naming: the name box is shown though a name is set
+    double _width;                  // the panel's width, as dragged on this PC
 
     public void Wire()
     {
@@ -24,9 +26,32 @@ sealed class ReviewPanel(MainWindow w)
         w.NameBox.TextChanged += (_, _) =>
         {
             w._settings.ReviewerName = w.NameBox.Text.Trim();
-            w.NameBox.BorderBrush = Br("#DBE2EA");
+            w.NameBox.ClearValue(Control.BorderBrushProperty);
         };
-        w.NameBox.LostKeyboardFocus += (_, _) => w._settings.Save();
+        w.NameBox.LostKeyboardFocus += (_, _) => NameDone();
+        w.NameBox.KeyDown += (_, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.Enter) return;
+            NameDone();
+            if (w._active != null) w.FocusRow(w._active, Caret.Keep, true); // the box just went: back to the outline
+        };
+        w.NameChange.Click += (_, _) =>
+        {
+            _naming = true;
+            ShowName();
+            w.NameBox.UpdateLayout();
+            if (w._smoke) return;
+            w.NameBox.Focus();
+            w.NameBox.SelectAll();
+        };
+        _width = w._settings.ReviewWidth;
+        w.ReviewSplitter.DragCompleted += (_, _) =>
+        {
+            _width = w.ReviewColumn.Width.Value;
+            w._settings.ReviewWidth = _width;
+            w._settings.Save();
+        };
+        w.Workspace.SizeChanged += (_, _) => Size();
         w.FilterOpen.Click += (_, _) => SetFilter("open");
         w.FilterResolved.Click += (_, _) => SetFilter("resolved");
         w.FilterAll.Click += (_, _) => SetFilter("all");
@@ -52,6 +77,33 @@ sealed class ReviewPanel(MainWindow w)
         w.PostButton.Click += (_, _) => PostComment();
     }
 
+    /// <summary>The name is asked once; after that it's a line with a Change button.</summary>
+    void ShowName()
+    {
+        var name = w._settings.ReviewerName;
+        bool ask = _naming || name.Length == 0;
+        w.NameEdit.Visibility = ask ? Visibility.Visible : Visibility.Collapsed;
+        w.NameLine.Visibility = ask ? Visibility.Collapsed : Visibility.Visible;
+        w.NameText.Text = "Commenting as " + name;
+    }
+
+    void NameDone()
+    {
+        _naming = false;
+        w._settings.Save();
+        ShowName();
+    }
+
+    /// <summary>The dragged width, but never so wide that the outline has no room.</summary>
+    void Size()
+    {
+        double room = w.Workspace.ActualWidth > 0 ? w.Workspace.ActualWidth - 370 : double.PositiveInfinity;
+        double width = double.IsFinite(_width) ? Math.Clamp(_width, 280, Math.Max(280, room)) : 380;
+        w.ReviewColumn.MinWidth = _review ? 280 : 0;
+        w.ReviewColumn.MaxWidth = _review ? Math.Max(280, room) : double.PositiveInfinity;
+        w.ReviewColumn.Width = new GridLength(_review ? width : 0);
+    }
+
     /// <summary>Opens the panel on every row's comments (after a merge).</summary>
     public void ShowAll()
     {
@@ -70,8 +122,9 @@ sealed class ReviewPanel(MainWindow w)
     {
         _scope = _addMode = null;
         _session.Clear();
-        _expandedRows.Clear();
-        _expandedThreads.Clear();
+        _closedRows.Clear();
+        _closedThreads.Clear();
+        _naming = false;
         _openBoxes.Clear();
         _drafts.Clear();
         _joins.Clear();
@@ -107,7 +160,7 @@ sealed class ReviewPanel(MainWindow w)
             string.IsNullOrEmpty(_drafts.GetValueOrDefault("new:" + to)));
         if (_scope == from) _scope = to;
         if (_addMode == from) _addMode = to;
-        if (_expandedRows.Contains(from)) _expandedRows.Add(to);
+        if (!_closedRows.Contains(from)) _closedRows.Remove(to);
         if (_drafts.Remove("new:" + from, out var moved))
             _drafts["new:" + to] = _drafts.GetValueOrDefault("new:" + to) is { Length: > 0 } there ? there + "\n" + moved : moved;
     }
@@ -163,7 +216,7 @@ sealed class ReviewPanel(MainWindow w)
         _scope = id;
         _addMode = null;
         _filter = filter;
-        _expandedRows.Add(id);
+        _closedRows.Remove(id);
         RenderReview();
     }
 
@@ -172,17 +225,20 @@ sealed class ReviewPanel(MainWindow w)
     public void RenderReview()
     {
         w.ReviewPane.Visibility = _review ? Visibility.Visible : Visibility.Collapsed;
-        w.ReviewColumn.Width = new GridLength(_review ? 400 : 0);
-        w.ReviewToggle.Background = Br(_review ? "#DBEAFE" : "#FFFFFF");
-        w.ReviewToggle.BorderBrush = Br(_review ? "#93C5FD" : "#DBE2EA");
+        w.ReviewSplitter.Visibility = w.ReviewPane.Visibility;
+        Size();
+        w.ReviewToggle.SetResourceReference(Control.BackgroundProperty, _review ? "AccentSoft" : "Surface");
+        w.ReviewToggle.SetResourceReference(Control.BorderBrushProperty, _review ? "AccentBorder" : "Border");
         if (!_review) return;
 
         if (w.NameBox.Text.Trim() != w._settings.ReviewerName) w.NameBox.Text = w._settings.ReviewerName;
+        if (!w.NameBox.IsKeyboardFocused) ShowName();
         w.OpenCount.Text = $"{w._doc.Comments.Count(c => !c.Resolved)} open";
         foreach (var (b, f) in new[] { (w.FilterOpen, "open"), (w.FilterResolved, "resolved"), (w.FilterAll, "all") })
         {
-            b.Background = Br(_filter == f ? "#2563EB" : "#FFFFFF");
-            b.Foreground = Br(_filter == f ? "#FFFFFF" : "#172033");
+            b.SetResourceReference(Control.BackgroundProperty, _filter == f ? "Accent" : "Surface");
+            if (_filter == f) b.Foreground = Br("#FFFFFF");
+            else b.SetResourceReference(Control.ForegroundProperty, "Text");
         }
         w.ScopePanel.Children.Clear();
         w.CommentsList.Children.Clear();
@@ -255,10 +311,10 @@ sealed class ReviewPanel(MainWindow w)
 
     UIElement Group(string blockId, List<Comment> items, bool sessionOnly)
     {
-        bool open = _expandedRows.Contains(blockId);
+        bool open = !_closedRows.Contains(blockId);
         var head = HeaderButton(open, RowPreview(blockId), $"{items.Count} thread{S(items.Count)}", () =>
         {
-            if (!_expandedRows.Remove(blockId)) _expandedRows.Add(blockId);
+            if (!_closedRows.Remove(blockId)) _closedRows.Add(blockId);
             RenderReview();
         });
         var panel = new StackPanel();
@@ -271,21 +327,21 @@ sealed class ReviewPanel(MainWindow w)
         }
         return new Border
         {
-            BorderBrush = Br("#DBE2EA"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
+            BorderBrush = Theme.Of("Border"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10),
             Margin = new Thickness(0, 0, 0, 8), Child = panel,
         };
     }
 
     UIElement Thread(Comment c, bool sessionOnly)
     {
-        bool open = _expandedThreads.Contains(c.Id);
+        bool open = !_closedThreads.Contains(c.Id);
         var all = new List<Message> { c };
         all.AddRange(c.Replies);
         int edits = all.Sum(m => m.History.Count);
         int people = all.Select(m => m.Author).Where(a => a.Length > 0).Distinct().Count();
         var head = HeaderButton(open, c.Text.Replace('\n', ' '), $"💬 {all.Count}   ✎ {edits}   👤 {people}", () =>
         {
-            if (!_expandedThreads.Remove(c.Id)) _expandedThreads.Add(c.Id);
+            if (!_closedThreads.Remove(c.Id)) _closedThreads.Add(c.Id);
             RenderReview();
         });
         var panel = new StackPanel();
@@ -308,7 +364,7 @@ sealed class ReviewPanel(MainWindow w)
         }
         return new Border
         {
-            Background = Br(c.Resolved ? "#F0FDF4" : "#F8FAFC"), BorderBrush = Br("#DBE2EA"), BorderThickness = new Thickness(1),
+            Background = Theme.Of(c.Resolved ? "ResolvedBg" : "Subtle"), BorderBrush = Theme.Of("Border"), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 6, 0, 0), Child = panel,
         };
     }
@@ -318,7 +374,7 @@ sealed class ReviewPanel(MainWindow w)
         var p = new StackPanel();
         var meta = new TextBlock { Margin = new Thickness(0, 0, 0, 3) };
         meta.Inlines.Add(new System.Windows.Documents.Run(m.Author.Length > 0 ? m.Author : "Unknown") { FontWeight = FontWeights.SemiBold });
-        meta.Inlines.Add(new System.Windows.Documents.Run("   " + m.ModifiedAt.ToLocalTime().ToString("g")) { Foreground = Br("#64748B"), FontSize = 11.5 });
+        meta.Inlines.Add(new System.Windows.Documents.Run("   " + m.ModifiedAt.ToLocalTime().ToString("g")) { Foreground = Theme.Of("Muted"), FontSize = 11.5 });
         p.Children.Add(meta);
         var editKey = "edit:" + m.Id;
         if (!sessionOnly && _openBoxes.Contains(editKey)) p.Children.Add(EditorBox(editKey, m.Text, "Save edit", text => SaveEdit(m, thread, text)));
@@ -327,11 +383,11 @@ sealed class ReviewPanel(MainWindow w)
         if (_openBoxes.Contains(histKey))
             foreach (var h in Enumerable.Reverse(m.History))
             {
-                var item = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Br("#475569"), FontSize = 12, Margin = new Thickness(8, 4, 0, 0) };
+                var item = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Theme.Of("Icon"), FontSize = 12, Margin = new Thickness(8, 4, 0, 0) };
                 item.Inlines.Add(new System.Windows.Documents.Run(h.Author) { FontWeight = FontWeights.SemiBold });
-                item.Inlines.Add(new System.Windows.Documents.Run($"   {h.ModifiedAt.ToLocalTime():g}\n") { Foreground = Br("#64748B") });
+                item.Inlines.Add(new System.Windows.Documents.Run($"   {h.ModifiedAt.ToLocalTime():g}\n") { Foreground = Theme.Of("Muted") });
                 item.Inlines.Add(new System.Windows.Documents.Run(h.Text));
-                p.Children.Add(new Border { BorderBrush = Br("#E2E8F0"), BorderThickness = new Thickness(2, 0, 0, 0), Child = item, Margin = new Thickness(0, 2, 0, 0) });
+                p.Children.Add(new Border { BorderBrush = Theme.Of("Border"), BorderThickness = new Thickness(2, 0, 0, 0), Child = item, Margin = new Thickness(0, 2, 0, 0) });
             }
         var actions = new List<UIElement>();
         if (!sessionOnly) actions.Add(SmallButton("Edit", () => StartEdit(m)));
@@ -345,7 +401,7 @@ sealed class ReviewPanel(MainWindow w)
         return new Border
         {
             Padding = new Thickness(8, 6, 4, 6), Margin = new Thickness(isReply ? 14 : 0, 2, 0, 0),
-            BorderBrush = Br("#CBD5E1"), BorderThickness = new Thickness(isReply ? 2 : 0, 0, 0, 0), Child = p,
+            BorderBrush = Theme.Of("Thumb"), BorderThickness = new Thickness(isReply ? 2 : 0, 0, 0, 0), Child = p,
         };
     }
 
@@ -388,10 +444,12 @@ sealed class ReviewPanel(MainWindow w)
         w._settings.ReviewerName = n;
         if (n.Length > 0)
         {
-            w.NameBox.BorderBrush = Br("#DBE2EA");
+            w.NameBox.ClearValue(Control.BorderBrushProperty);
             return n;
         }
-        w.NameBox.BorderBrush = Br("#EF4444");
+        _naming = true;
+        ShowName();
+        w.NameBox.BorderBrush = Theme.Of("Danger");
         if (!w._smoke) w.NameBox.Focus();
         w.Toast("Type your name first");
         return null;
@@ -412,8 +470,7 @@ sealed class ReviewPanel(MainWindow w)
         var c = new Comment { BlockId = _addMode, Author = author, Text = text, CreatedAt = now, ModifiedAt = now };
         w._doc.Comments.Add(c);
         _session.Add(c.Id);
-        _expandedRows.Add(_addMode);
-        _expandedThreads.Add(c.Id);
+        _closedRows.Remove(_addMode);
         _drafts.Remove("new:" + _addMode);
         SetComposer("");
         w.Commit();
@@ -438,7 +495,7 @@ sealed class ReviewPanel(MainWindow w)
         var now = DateTimeOffset.UtcNow;
         c.Replies.Add(new Message { Author = author, Text = text, CreatedAt = now, ModifiedAt = now });
         c.ModifiedAt = now;
-        _expandedThreads.Add(c.Id);
+        _closedThreads.Remove(c.Id);
         _openBoxes.Remove("reply:" + c.Id);
         _drafts.Remove("reply:" + c.Id);
         w.Commit();
@@ -468,7 +525,7 @@ sealed class ReviewPanel(MainWindow w)
             m.Text = text;
             m.ModifiedAt = DateTimeOffset.UtcNow;
             thread.ModifiedAt = m.ModifiedAt;
-            _expandedThreads.Add(thread.Id);
+            _closedThreads.Remove(thread.Id);
             w.Commit();
         }
         RenderReview();
@@ -509,7 +566,7 @@ sealed class ReviewPanel(MainWindow w)
         return p;
     }
 
-    static TextBlock Muted(string text) => new() { Text = text, Foreground = Br("#64748B"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 2, 0) };
+    static TextBlock Muted(string text) => new() { Text = text, Foreground = Theme.Of("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8, 2, 0) };
 
     static UIElement ScopeLine(string text, Button button, bool buttonFirst)
     {
@@ -518,13 +575,13 @@ sealed class ReviewPanel(MainWindow w)
         button.Margin = buttonFirst ? new Thickness(0, 0, 8, 0) : new Thickness(8, 0, 0, 0);
         dock.Children.Add(button);
         dock.Children.Add(new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
-        return new Border { Background = Br("#F1F5F9"), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 8), Child = dock };
+        return new Border { Background = Theme.Of("Subtle2"), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 6, 8, 6), Margin = new Thickness(0, 0, 0, 8), Child = dock };
     }
 
     Button HeaderButton(bool open, string text, string right, Action click)
     {
         var dock = new DockPanel();
-        var r = new TextBlock { Text = right, Foreground = Br("#64748B"), FontSize = 12, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var r = new TextBlock { Text = right, Foreground = Theme.Of("Muted"), FontSize = 12, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(r, Dock.Right);
         dock.Children.Add(r);
         dock.Children.Add(new TextBlock { Text = (open ? "▾  " : "▸  ") + text, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
@@ -534,6 +591,7 @@ sealed class ReviewPanel(MainWindow w)
             Padding = new Thickness(10, 8, 10, 8), HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = dock, Focusable = false,
             Cursor = System.Windows.Input.Cursors.Hand,
         };
+        b.SetResourceReference(Control.ForegroundProperty, "Text");
         b.Click += (_, _) => click();
         return b;
     }

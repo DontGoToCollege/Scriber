@@ -1,6 +1,6 @@
 namespace Scriber;
 
-/// <summary>Names and colors used across the app.</summary>
+/// <summary>Names used across the app.</summary>
 static class AppInfo
 {
     public const string Name = "Scriber";
@@ -13,6 +13,4 @@ static class AppInfo
     /// <summary>Folder names from before the rename to Scriber; moved to the new names on first run.</summary>
     public const string OldDataFolder = "OutlineReviewNotepad-Data", OldFallbackFolder = "OutlineReviewNotepad";
     public const string FileExtension = ".scriber";
-    public const string Background = "#f4f7fb";
-    public const string Text = "#172033";
 }
