@@ -10,7 +10,7 @@ Remove a line once it has shipped; delete this file when the list is empty.
   a second start coming forward. Ask the owner to try them.
 - Keep each test PC borrow short: only what needs it (the owner).
 - A power cut during a save leaves a harmless `.saving` file beside the outline (the outline itself is whole).
-- Left to do: `Join-Lanes.ps1 -CleanUp` for the four lane copies.
+- Never checked: the dark title bar on Windows 10.
 
 ## Left, all for 4.0.0
 
