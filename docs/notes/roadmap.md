@@ -8,3 +8,5 @@ All 42 roadmap pieces had shipped by 4.0.0. Delete a line once it is dealt with,
 - Closing the window asks once even if several tabs hold unposted text.
 - Joining rows can drop a half-typed "remove this" suggestion; undoing a join can leave a suggestion as comment text.
 - Two 2,500-row outlines: blank window for several seconds at start (test PC).
+- A half-typed reply or edit box closes when a file arrives or the tab changes; the text is kept (`Review.cs`, `Unsent`).
+- With two windows, only the last used one is offered a file; if it is busy, a third window opens (`Instances.cs`).
