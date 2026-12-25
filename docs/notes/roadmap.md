@@ -2,10 +2,18 @@
 
 Remove a line once it has shipped; delete this file when the list is empty.
 
-## Where it stands (2026-12-24)
+## Where it stands (2026-12-24, paused 10:20 PM by the owner)
 
-Step 0 is done and 3.2.0 (lanes A, B and C) is released. Lane D (files) is joined as 3.3.0, not released yet (review
-comes first). Next after it: step 2, the UI overhaul.
+- Step 0 is done and **3.2.0 is released**, but its real keyboard and mouse behaviour was never tried.
+- **3.3.0 (lane D) is committed (`d84757e`), reviewed and fixed, not released.** The kill test passed here (120
+  kills). Paused during its test PC run so another chat can build three test PCs.
+- **Still to run before releasing 3.3.0** (safety, must pass): power cut during saves, full drive (under the outline
+  and under `Scriber-Data`), locked target, upgrade from 3.2.0. **Once, by real input:** 3.2.0's keys, joins, drag,
+  Esc and 500-row Find; 3.3.0's changed-on-disk dialog, temp-folder warning, Restore a version, `.scriber`
+  register/double-click/remove, a second start coming forward.
+- Keep each test PC borrow short: only what needs it (the owner: this run held up other work).
+- Then step 2 (UI overhaul). Add there: opening a file held by a stuck copy shows a blank outline with no message.
+- After 3.3.0 ships: `Join-Lanes.ps1 -CleanUp` for the four lane copies.
 
 ## Order
 
