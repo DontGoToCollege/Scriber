@@ -128,7 +128,7 @@ sealed partial class SelfTest
         using (Hold(file))
         {
             Retype("mine");
-            w._files.NewDocument();
+            w.Tabs.Close();
             Check(asked.Count == 1 && asked[0].Contains("Close this outline anyway") && w._path == file && w._doc.Blocks[0].Text == "mine",
                   "leaving an outline warns at the first failed save");
             Check(!w._files.SaveTo(file) && !File.Exists(file + ".saving"), "Save as onto a held file fails cleanly");

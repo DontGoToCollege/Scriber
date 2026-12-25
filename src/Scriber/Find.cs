@@ -110,6 +110,7 @@ sealed class Finder(MainWindow w)
         w.Page.InvalidateArrange(); // the marks follow the next layout
         if (!found) return;
         var (row, at, inComment) = _matches[_match];
+        w.Branch.Include(row);
         if (OutlineTree.Reveal(w._doc.Blocks, row))
         {
             w.Touch();

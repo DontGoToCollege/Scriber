@@ -16,11 +16,14 @@ public sealed class Settings
     public bool Dark { get; set; }
     public double Zoom { get; set; } = 1;
     public bool Compact { get; set; }
+    public bool Sidebar { get; set; }
     public double ReviewWidth { get; set; } = 380;
     public string ReviewerName { get; set; } = "";
     public List<string> Recent { get; set; } = new();
     /// <summary>The file (or unsaved draft) that was open last.</summary>
     public string? LastDocument { get; set; }
+    /// <summary>The files of the open tabs, joined by | (a string, so that TakeOthers can compare it).</summary>
+    public string? OpenTabs { get; set; }
 
     /// <summary>The self-check must not change this PC's settings.</summary>
     public static bool ReadOnly;
@@ -107,7 +110,7 @@ public sealed class Settings
     {
         if (_synced == null) return;
         foreach (var p in typeof(Settings).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
-            if (p.Name != nameof(Recent) && !(_closing && p.Name == nameof(LastDocument)) && Equals(p.GetValue(this), p.GetValue(_synced))) p.SetValue(this, p.GetValue(disk));
+            if (p.Name != nameof(Recent) && !(_closing && p.Name is nameof(LastDocument) or nameof(OpenTabs)) && Equals(p.GetValue(this), p.GetValue(_synced))) p.SetValue(this, p.GetValue(disk));
         Recent = disk.Recent;
         foreach (var (path, add) in _recentChanges) Change(path, add);
     }

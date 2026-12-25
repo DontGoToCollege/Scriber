@@ -21,6 +21,7 @@ sealed class CheatSheet(MainWindow w)
             ("Ctrl+Shift+A, or Ctrl+A twice", "Select all rows"), ("Ctrl+C / X / V", "Copy, cut, paste rows"), ("Ctrl+D", "Duplicate"),
             ("Delete (empty or several rows)", "Remove with everything under"), ("Backspace (same)", "Remove, keep what is under"),
             ("Alt+click", "Fold or unfold a level"), ("Alt+Shift+click", "Fold or unfold everything"),
+            ("Ctrl+] / Ctrl+[", "Focus on the row's branch / go out"),
         }),
     };
 
@@ -40,8 +41,10 @@ sealed class CheatSheet(MainWindow w)
         }),
         ("Files and view", new[]
         {
-            ("Ctrl+N / Ctrl+O", "New / open"), ("Ctrl+S / Ctrl+Shift+S", "Save / save as"), ("Ctrl+wheel, Ctrl+plus / minus", "Zoom"),
-            ("Ctrl+0", "Zoom back to 100%"), ("F1", "This list"),
+            ("Ctrl+T (or Ctrl+N) / Ctrl+O", "New tab / open in a tab"), ("Ctrl+W", "Close the tab"),
+            ("Ctrl+Tab / Ctrl+Shift+Tab", "Next / previous tab"),
+            ("Ctrl+S / Ctrl+Shift+S", "Save / save as"), ("Ctrl+wheel, Ctrl+plus / minus", "Zoom"),
+            ("Ctrl+0", "Zoom back to 100%"), ("F9", "Outline sidebar"), ("F1", "This list"),
         }),
     };
 

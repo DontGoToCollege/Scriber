@@ -179,8 +179,8 @@ public partial class MainWindow
         _dropAfter = LowerHalf(i, at.Y);
         _dropSideways = (int)Math.Round((at.X - _dragX) / Indent);
         var first = _doc.Blocks[_dragRoots[0]];
-        if (OutlineTree.PlanMove(_doc.Blocks, _selected, i, _dropAfter, _dropSideways) is { } plan)
-            ShowDropLine(at.Y, plan.First(x => x.Row == first).Level); // the line starts where the rows would
+        if (Branch.PlanMove(_selected, i, _dropAfter, _dropSideways) is { } plan)
+            ShowDropLine(at.Y, plan.First(x => x.Row == first).Level - Branch.Range().Level); // the line starts where the rows would
         else
         {
             DropLine.Visibility = Visibility.Collapsed;
@@ -188,7 +188,7 @@ public partial class MainWindow
         }
     }
 
-    void EndRowDrag(bool drop)
+    internal void EndRowDrag(bool drop)
     {
         if (_dragRoots == null) return;
         _dragRoots = null;
@@ -216,7 +216,8 @@ public partial class MainWindow
             e.Handled = true;
             if (!RowClipboard.Pasteable(e.Data)) return;
             int i = RowIndexAt(e.GetPosition(Rows).Y);
-            bool after = i < 0 || e.GetPosition(_views[_doc.Blocks[i].Id].Root).Y >= _views[_doc.Blocks[i].Id].Root.ActualHeight / 2;
+            bool after = i < 0 || e.GetPosition(_views[_doc.Blocks[i].Id].Root).Y >= _views[_doc.Blocks[i].Id].Root.ActualHeight / 2
+                         || _doc.Blocks[i].Id == Branch.Root; // above the focused row is outside its branch
             int at = i < 0 ? _doc.Blocks.Count : after ? End(i) : i;
             int level = i < 0 ? 0 : _doc.Blocks[i].Level;
             if (_dragOut)

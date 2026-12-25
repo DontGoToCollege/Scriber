@@ -19,7 +19,7 @@ public partial class MainWindow
             mi.Click += (_, _) => click();
             return mi;
         }
-        m.Items.Add(Item("New", "Ctrl+N", _files.NewDocument));
+        m.Items.Add(Item("New", "Ctrl+N", Tabs.New));
         m.Items.Add(Item("Open…", "Ctrl+O", _files.OpenDialog));
         var recent = new MenuItem { Header = "Open recent" };
         foreach (var p in _settings.Recent.Where(File.Exists))
@@ -30,7 +30,7 @@ public partial class MainWindow
             var label = draft ? $"Unsaved draft from {File.GetLastWriteTime(p):g}" : $"{Path.GetFileName(p)}   ({Path.GetDirectoryName(p)})";
             recent.Items.Add(Item(label, null, () =>
             {
-                _files.TryOpen(path);
+                Tabs.Open(path);
             }));
         }
         recent.IsEnabled = recent.Items.Count > 0;
@@ -133,7 +133,7 @@ public partial class MainWindow
     }
 
     /// <summary>Puts the document's view settings into the toolbar.</summary>
-    void SyncViewControls()
+    internal void SyncViewControls()
     {
         _syncing = true;
         NumbersCheck.IsChecked = _doc.ShowNumbers;

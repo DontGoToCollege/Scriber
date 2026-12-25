@@ -9,8 +9,8 @@ namespace Scriber;
 public partial class MainWindow
 {
     internal DataObject? _smokeClip;          // the self-check never touches the real clipboard
-    bool _dragOut;                   // rows are being dragged by their handle outside the window
-    UndoNote? _note;
+    internal bool _dragOut;          // rows are being dragged by their handle outside the window
+    internal UndoNote? _note;
     UndoNote Note => _note ??= new(this);
 
     void WireClipboard() => WireDrop();
@@ -183,7 +183,12 @@ public partial class MainWindow
         var pastedRows = created.ToList();
         if (comments != null) _doc.Comments.AddRange(comments);
         bool hasBefore = before.Any(r => r.Text.Trim().Length > 0), hasAfter = after.Any(r => r.Text.Trim().Length > 0);
-        if (!hasBefore && !hasAfter)
+        if (b.Id == Branch.Root) // the focused row stays put: what is pasted goes under it
+        {
+            foreach (var c in created) c.Level = Math.Min(20, c.Level + 1);
+            _doc.Blocks.InsertRange(i + 1, created);
+        }
+        else if (!hasBefore && !hasAfter)
         {
             _doc.Blocks.RemoveAt(i);
             _doc.Blocks.InsertRange(i, created);

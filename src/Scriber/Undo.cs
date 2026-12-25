@@ -4,7 +4,7 @@ namespace Scriber;
 public partial class MainWindow
 {
     // Undo keeps only what each step changed. _committed is the document as of the last step.
-    Snapshot _committed = Snapshot.Empty;
+    internal Snapshot _committed = Snapshot.Empty;
     internal readonly List<Step> _undo = new(), _redo = new();
     bool _inStep;                    // several changes that undo as one step
 
@@ -14,6 +14,8 @@ public partial class MainWindow
     internal void Touch()
     {
         _dirty = true;
+        Words.Queue();
+        Side.Queue();
         if (!_statusError) SetStatus("Saving…", false);
         _idle.Stop();
         _idle.Start();
@@ -31,13 +33,19 @@ public partial class MainWindow
         if (_undo.Count > 150) _undo.RemoveAt(0);
         _redo.Clear();
         UpdateHistoryButtons();
+        if (step.NewHead != null) Tabs.Strip(); // an unsaved outline's tab is named after its title
     }
 
     /// <summary>Call before a change; Commit() after it.</summary>
-    internal void Mark() => CommitTyping();
+    internal void Mark()
+    {
+        CommitTyping();
+        if (!_inStep) Branch.Remember();
+    }
 
     internal void Commit()
     {
+        Branch.Keep();
         CommitTyping();
         Touch();
     }
@@ -98,7 +106,7 @@ public partial class MainWindow
         v.Root.BringIntoView();
     }
 
-    void UpdateHistoryButtons()
+    internal void UpdateHistoryButtons()
     {
         UndoButton.IsEnabled = _undo.Count > 0;
         RedoButton.IsEnabled = _redo.Count > 0;

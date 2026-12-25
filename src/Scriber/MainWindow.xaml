@@ -45,6 +45,8 @@
                         Content="Save as file…" ToolTip="Save this outline as a file (Ctrl+S)" Visibility="Collapsed" />
                 <TextBlock x:Name="Status" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="12"
                            Margin="10,0,2,0" />
+                <TextBlock x:Name="WordsText" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource Faint}" FontSize="12"
+                           Margin="10,0,0,0" />
                 <TextBox x:Name="TitleBox" FontSize="19" FontWeight="SemiBold" BorderThickness="0" Padding="4,1"
                          Background="Transparent" ToolTip="Outline title" AutomationProperties.Name="Outline title" />
             </DockPanel>
@@ -138,6 +140,7 @@
                     <TextBlock Text="This PC" FontSize="11.5" Foreground="{DynamicResource Muted}" Margin="0,0,0,8" />
                     <CheckBox x:Name="DarkCheck" Content="Dark mode" />
                     <CheckBox x:Name="CompactCheck" Content="Compact spacing" Margin="0,9,0,0" />
+                    <CheckBox x:Name="SidebarCheck" Content="Outline sidebar (F9)" Margin="0,9,0,0" />
                     <DockPanel Margin="0,10,0,0">
                         <Button x:Name="ZoomIn" DockPanel.Dock="Right" Style="{StaticResource Glyph}" FontSize="11" Content="&#xE710;"
                                 ToolTip="Zoom in (Ctrl+wheel)" AutomationProperties.Name="Zoom in" />
@@ -151,8 +154,14 @@
             </Border>
         </Popup>
 
+        <StackPanel Grid.Row="2">
+        <!-- Tabs, shown for two or more (filled by Tabs.cs) -->
+        <Border x:Name="TabBar" Background="{DynamicResource Bg}" Padding="12,8,12,0" Visibility="Collapsed">
+            <WrapPanel x:Name="TabStrip" />
+        </Border>
+
         <!-- Find bar (Ctrl+F) -->
-        <Border x:Name="FindBar" Grid.Row="2" Background="{DynamicResource FindBg}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1"
+        <Border x:Name="FindBar" Background="{DynamicResource FindBg}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1"
                 Padding="14,6" Visibility="Collapsed">
             <StackPanel>
             <StackPanel Orientation="Horizontal">
@@ -173,6 +182,7 @@
             </StackPanel>
             </StackPanel>
         </Border>
+        </StackPanel>
 
         <!-- Workspace: outline and review panel -->
         <Grid x:Name="Workspace" Grid.Row="3" Margin="12">
@@ -182,16 +192,58 @@
                 <ColumnDefinition x:Name="ReviewColumn" Width="0" />
             </Grid.ColumnDefinitions>
             <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="10">
-                <ScrollViewer x:Name="OutlineScroll" Focusable="True" FocusVisualStyle="{x:Null}" Padding="10,12"
-                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
-                    <Grid x:Name="Page">
-                        <StackPanel x:Name="Rows" />
-                        <Canvas x:Name="Marks" IsHitTestVisible="False" />
-                        <Canvas x:Name="Overlay" IsHitTestVisible="False">
-                            <Rectangle x:Name="DropLine" Height="3" Fill="{DynamicResource Accent}" RadiusX="1.5" RadiusY="1.5" Visibility="Collapsed" />
-                        </Canvas>
-                    </Grid>
-                </ScrollViewer>
+                <DockPanel>
+                    <!-- Outline sidebar, F9 (filled by Sidebar.cs) -->
+                    <Border x:Name="SideBar" DockPanel.Dock="Left" Width="210" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,1,0"
+                            Padding="6,10" Visibility="Collapsed">
+                        <ListBox x:Name="SideList" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Text}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Outline sidebar">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border x:Name="Back" Background="Transparent" CornerRadius="5" Padding="6,3">
+                                                    <ContentPresenter />
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Back" Property="Background" Value="{DynamicResource Subtle2}" />
+                                                    </Trigger>
+                                                    <Trigger Property="IsSelected" Value="True">
+                                                        <Setter TargetName="Back" Property="Background" Value="{DynamicResource AccentSoft}" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Text, Mode=OneTime}" Margin="{Binding Indent, Mode=OneTime}"
+                                               FontWeight="{Binding Weight, Mode=OneTime}" TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+
+                    <!-- Focus on a branch: the way back (filled by BranchFocus.cs) -->
+                    <Border x:Name="CrumbBar" DockPanel.Dock="Top" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="10,5"
+                            Visibility="Collapsed">
+                        <WrapPanel x:Name="Crumbs" />
+                    </Border>
+                    <ScrollViewer x:Name="OutlineScroll" Focusable="True" FocusVisualStyle="{x:Null}" Padding="10,12"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Background="Transparent">
+                        <Grid x:Name="Page">
+                            <StackPanel x:Name="Rows" />
+                            <Canvas x:Name="Marks" IsHitTestVisible="False" />
+                            <Canvas x:Name="Overlay" IsHitTestVisible="False">
+                                <Rectangle x:Name="DropLine" Height="3" Fill="{DynamicResource Accent}" RadiusX="1.5" RadiusY="1.5" Visibility="Collapsed" />
+                            </Canvas>
+                        </Grid>
+                    </ScrollViewer>
+                </DockPanel>
             </Border>
 
             <GridSplitter x:Name="ReviewSplitter" Grid.Column="1" Width="10" HorizontalAlignment="Center" VerticalAlignment="Stretch"

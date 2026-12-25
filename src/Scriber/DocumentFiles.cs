@@ -17,6 +17,9 @@ sealed class DocumentFiles(MainWindow w)
     int _failures;      // saves that failed in a row
     bool _discardDraft; // the user chose to throw the draft away
 
+    /// <summary>For a tab to keep while another is on screen.</summary>
+    public int Failures { get => _failures; set => _failures = value; }
+
     /// <summary>Another document is about to take this one's place on screen.</summary>
     public void Replacing()
     {
@@ -27,30 +30,18 @@ sealed class DocumentFiles(MainWindow w)
 
     static bool IsEmpty(Doc d) => d.Comments.Count == 0 && d.Blocks.All(b => b.Text.Trim().Length == 0);
 
-    public void NewDocument()
-    {
-        if (ConfirmLeave()) w.LoadDocument(Doc.New(), null, null);
-    }
-
     public void OpenDialog()
     {
         var dlg = new OpenFileDialog { Title = "Open outline", Filter = OpenFilter };
         if (w._path != null) dlg.InitialDirectory = Path.GetDirectoryName(w._path);
-        if (dlg.ShowDialog(w) == true) TryOpen(dlg.FileName);
+        if (dlg.ShowDialog(w) == true) w.Tabs.Open(dlg.FileName);
     }
 
-    /// <summary>Opening from the File menu: a file another window has is shown there, not opened twice.</summary>
-    public void TryOpen(string file)
-    {
-        if (w._instances.ShowOther(file)) return;
-        if (w._draft != null && Path.GetFullPath(file).Equals(Path.GetFullPath(w._draft), StringComparison.OrdinalIgnoreCase)) return;
-        if (ConfirmLeave()) OpenPath(file);
-    }
-
-    /// <summary>Opens a .scriber file in place of the current one (call ConfirmLeave first). Older files (.notepack,
+    /// <summary>Opens a .scriber file in place of the current one (from outside, use Tabs.Open). Older files (.notepack,
     /// 1.x/2.x .html) are imported as a new unsaved document, so they are never overwritten with the new format.</summary>
     public bool OpenPath(string file)
     {
+        if (w.Tabs.Holds(file)) return false; // never a second writer
         if (!w._instances.Claim(file))
         {
             if (!w._instances.ShowOther(file)) // held by a copy with no window to bring forward
@@ -97,8 +88,8 @@ sealed class DocumentFiles(MainWindow w)
         return true;
     }
 
-    /// <summary>Before another document takes this one's place: nothing may be lost without asking.</summary>
-    bool ConfirmLeave()
+    /// <summary>Before this document leaves its tab for good: nothing may be lost without asking.</summary>
+    public bool ConfirmLeave()
     {
         _discardDraft = false;
         w.CommitTyping();
@@ -136,6 +127,7 @@ sealed class DocumentFiles(MainWindow w)
                     w._draft = w._safety.FreeName(PortablePaths.UnsavedDir, $"Untitled {DateTime.Now:yyyy-MM-dd HHmmss}");
                     w._settings.AddRecent(w._draft);
                     w._settings.LastDocument = w._draft;
+                    w.Tabs.Remember();
                     w._settings.Save();
                 }
                 target = w._draft;
@@ -174,6 +166,7 @@ sealed class DocumentFiles(MainWindow w)
         else w._draft = file;
         w._settings.AddRecent(file);
         w._settings.LastDocument = file;
+        w.Tabs.Remember();
         w._settings.Save();
         w.UpdateTitle();
     }
@@ -202,6 +195,12 @@ sealed class DocumentFiles(MainWindow w)
 
     public bool SaveTo(string file)
     {
+        if (w.Tabs.Holds(file))
+        {
+            w.Ask($"{Path.GetFileName(file)} is open in another tab. Close that tab first, or use another name.",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
         if (TextImport.Is(file) || Sources.Contains(Path.GetFullPath(file)))
         {
             w.Ask($"{Path.GetFileName(file)} was not written. Save the outline as a .scriber file under its own name.",
@@ -235,6 +234,7 @@ sealed class DocumentFiles(MainWindow w)
         _failures = 0;
         w._settings.AddRecent(file);
         w._settings.LastDocument = file;
+        w.Tabs.Remember();
         w._settings.Save();
         w.UpdateTitle();
         w.SetStatus("Saved", false);

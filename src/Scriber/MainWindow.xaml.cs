@@ -16,7 +16,8 @@ public partial class MainWindow : Window
     internal string? _path;   // the .scriber file, or null while the document has never been saved as a file
     internal string? _draft;  // where an unsaved document autosaves (Scriber-Data\Unsaved)
     internal bool _dirty;
-    readonly DispatcherTimer _idle, _toastTimer, _chordTimer;
+    internal readonly DispatcherTimer _idle;
+    readonly DispatcherTimer _toastTimer, _chordTimer;
     internal readonly DispatcherTimer _autosave;
 
     internal bool _syncing; // controls are being set from the document, not by the user
@@ -27,6 +28,14 @@ public partial class MainWindow : Window
     internal readonly ReviewPanel Review;
     internal readonly Finder Find;
     internal readonly Formatting Format;
+    internal readonly WordCount Words;
+    internal readonly BranchFocus Branch;
+    internal readonly Sidebar Side;
+    internal readonly Tabs Tabs;
+    /// <summary>False while a dialog is up.</summary>
+    internal bool IsEnabledWindow => IsWindowEnabled(new WindowInteropHelper(this).Handle);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool IsWindowEnabled(IntPtr window);
     internal readonly RichText Rich;
     internal readonly ColorChoices ColorChoices;
     internal readonly ViewOptions Look;
@@ -72,6 +81,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         Look = new(this);
         Sheet = new(this);
+        Words = new(this);
+        Branch = new(this);
+        Side = new(this);
+        Tabs = new(this);
         Format = new(this);
         Rich = new(this);
         ColorChoices = new(this);
@@ -110,6 +123,8 @@ public partial class MainWindow : Window
                 {
                     if (msg == 0x0112 /* WM_SYSCOMMAND */ && (wParam.ToInt64() & 0xFFF0) == 0xF100 /* SC_KEYMENU */ && lParam == IntPtr.Zero)
                         handled = true;
+                    // later, so no tab changes in the middle of whatever sent this
+                    if (msg == Instances.GoTo) Dispatcher.BeginInvoke(() => Tabs.Asked(wParam));
                     return IntPtr.Zero;
                 });
         };
@@ -123,10 +138,12 @@ public partial class MainWindow : Window
         Find.Wire();
         Look.Wire();
         Sheet.Wire();
+        Side.Wire();
         PreviewKeyDown += OnKey;
         Closing += OnClosing;
         if (!smoke) Loaded += (_, _) => StartWith(file);
         if (!smoke) Look.Start();
+        if (!smoke) Side.Show(_settings.Sidebar, false);
     }
 
     internal Func<string, MessageBoxResult>? _smokeAsk; // the self-check's answer to a dialog
@@ -142,6 +159,7 @@ public partial class MainWindow : Window
     {
         Title = $"{(_path != null ? Path.GetFileNameWithoutExtension(_path) : "Untitled")} - {AppInfo.Name}";
         SaveDraftButton.Visibility = _path == null ? Visibility.Visible : Visibility.Collapsed; // the way to make it a file
+        Tabs.Strip();
     }
 
     internal void SetStatus(string text, bool error)

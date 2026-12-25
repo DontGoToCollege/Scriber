@@ -56,6 +56,12 @@ public partial class MainWindow
             return;
         }
 
+        if (key == Key.F9 && mods == ModifierKeys.None)
+        {
+            Side.Toggle();
+            e.Handled = true;
+            return;
+        }
         if (key == Key.F8 && !alt && !ctrl)
         {
             Review.StepComment(shift ? -1 : 1);
@@ -93,9 +99,17 @@ public partial class MainWindow
         {
             switch (key)
             {
-                case Key.N:
+                case Key.N or Key.T:
                     // Ctrl+Shift+N does nothing
-                    if (!shift) _files.NewDocument();
+                    if (!shift) Tabs.New();
+                    e.Handled = true;
+                    return;
+                case Key.W when !shift:
+                    Tabs.Close();
+                    e.Handled = true;
+                    return;
+                case Key.Tab:
+                    Tabs.Step(shift ? -1 : 1);
                     e.Handled = true;
                     return;
                 case Key.O:
@@ -117,6 +131,14 @@ public partial class MainWindow
                     return;
                 case Key.OemMinus or Key.Subtract:
                     Look.SetZoom(Look.Zoom - 0.1);
+                    e.Handled = true;
+                    return;
+                case Key.OemCloseBrackets when !shift:
+                    Branch.In(_active);
+                    e.Handled = true;
+                    return;
+                case Key.OemOpenBrackets when !shift:
+                    Branch.Out();
                     e.Handled = true;
                     return;
                 case Key.F:
@@ -152,7 +174,7 @@ public partial class MainWindow
             e.Handled = true;
             return;
         }
-        if (inTextBox) return;
+        if (inTextBox || SideList.IsKeyboardFocusWithin) return; // Delete there must not remove rows
 
         if (ctrl && key == Key.Z)
         {

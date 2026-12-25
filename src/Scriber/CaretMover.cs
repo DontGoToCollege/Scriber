@@ -54,5 +54,5 @@ sealed class CaretMover(MainWindow w)
         return true;
     }
 
-    int Neighbour(RowView v, int dir) => RowJoin.Next(w._doc.Blocks, w.Index(v.B.Id), dir);
+    int Neighbour(RowView v, int dir) => RowJoin.Next(w._doc.Blocks, w.Index(v.B.Id), dir) is var n && n >= 0 && w.Branch.Shows(n) ? n : -1;
 }

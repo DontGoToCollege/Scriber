@@ -30,7 +30,7 @@ static class RowJoin
         if (v.B.Runs.Count == 0 || !box.Selection.IsEmpty ||
             CharOffset(box.Document, box.CaretPosition) != (dir < 0 ? 0 : v.B.Text.Length)) return false;
         int i = w.Index(v.B.Id), j = Next(w._doc.Blocks, i, dir);
-        if (j < 0) return false;
+        if (j < 0 || !w.Branch.Shows(j)) return false;
         w.Mark();
         Block into = w._doc.Blocks[Math.Min(i, j)], from = w._doc.Blocks[Math.Max(i, j)];
         int seam = into.Text.Length;

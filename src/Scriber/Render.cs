@@ -44,7 +44,9 @@ public partial class MainWindow
         };
         box.SelectionChanged += (_, _) =>
         {
-            if (!_loading && v.B.Id == _active) Format.RefreshFormatControls();
+            if (_loading || v.B.Id != _active) return;
+            Format.RefreshFormatControls();
+            Words.Queue();
         };
         box.GotKeyboardFocus += (_, _) =>
         {
@@ -158,17 +160,20 @@ public partial class MainWindow
         int? cut = null; // level of the folded row whose children are hidden
         var list = new List<UIElement>(blocks.Count);
         var live = new HashSet<string>();
+        if (Index(_active) is var a && a >= 0) Branch.Include(a); // an undo may bring back a row outside the focused branch
+        var (from, to, left) = Branch.Range();
         for (int i = 0; i < blocks.Count; i++)
         {
             var b = blocks[i];
-            bool hidden = cut is int c && b.Level > c;
+            bool outside = i < from || i >= to;
+            bool hidden = outside || (cut is int c && b.Level > c);
             if (!hidden) cut = b.Collapsed ? b.Level : null;
             for (int k = b.Level + 1; k < counts.Length; k++) counts[k] = 0;
             if (b.Type == "number") counts[b.Level]++;
             if (!_views.TryGetValue(b.Id, out var v)) _views[b.Id] = v = CreateRow(b);
             else if (v.B != b) Rebind(v, b);
             live.Add(b.Id);
-            UpdateRow(v, i, hidden, Math.Max(1, counts[b.Level]), HasKids(i), open.GetValueOrDefault(b.Id), done.GetValueOrDefault(b.Id));
+            UpdateRow(v, i, hidden, Math.Max(0, b.Level - left), Math.Max(1, counts[b.Level]), HasKids(i), open.GetValueOrDefault(b.Id), done.GetValueOrDefault(b.Id));
             list.Add(v.Root);
         }
         foreach (var id in _views.Keys.Where(k => !live.Contains(k)).ToList()) _views.Remove(id);
@@ -185,6 +190,7 @@ public partial class MainWindow
             Rows.Children.Insert(k, list[k]);
         }
         UpdateSelectionVisuals();
+        Branch.ShowCrumbs();
     }
 
     /// <summary>Undo and redo bring back the same row as a new object: its view stays, and its text is filled
@@ -201,15 +207,15 @@ public partial class MainWindow
         (a.RowStyle?.Count ?? 0) == (b.RowStyle?.Count ?? 0) &&
         (a.RowStyle?.All(kv => b.RowStyle?.GetValueOrDefault(kv.Key) == kv.Value) ?? true);
 
-    void UpdateRow(RowView v, int i, bool hidden, int number, bool kids, int open, int done)
+    void UpdateRow(RowView v, int i, bool hidden, int depth, int number, bool kids, int open, int done)
     {
         var b = v.B;
         v.Root.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
         v.Number = (i + 1).ToString(); // written when the row is on screen (OnScreen)
         v.Num.Visibility = _doc.ShowNumbers ? Visibility.Visible : Visibility.Collapsed;
         if (v.Pad != Look.Pad) v.Space(Look.Pad);
-        v.Main.Margin = new Thickness(b.Level * Indent, 0, 0, 0);
-        v.Guides.Level = b.Level;
+        v.Main.Margin = new Thickness(depth * Indent, 0, 0, 0);
+        v.Guides.Level = depth;
         v.Fold.Content = b.Collapsed ? "\uE76C" : "\uE70D";
         v.Fold.Visibility = kids ? Visibility.Visible : Visibility.Hidden;
         v.Marker.Text = b.Type == "bullet" ? "•" : b.Type == "number" ? number + "." : b.Type == "check" ? (b.Checked ? "☑" : "☐") : "";
@@ -256,6 +262,8 @@ public partial class MainWindow
         foreach (var v in _views.Values) Paint(v);
         SelInfo.Text = _selected.Count > 1 ? $"{_selected.Count} rows selected" : "";
         Format.RefreshFormatControls();
+        Words.Queue();
+        Side.Queue();
     }
 
     /// <summary>Fills the row's text from the document: the text box if the row has one, else its plain stand-in.</summary>

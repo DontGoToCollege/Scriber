@@ -31,11 +31,14 @@ public partial class MainWindow
         int i = Index(v.B.Id), caret = CharOffset(box.Document, box.CaretPosition);
         if (caret == 0 && v.B.Runs.Count > 0)
         {
-            // the text stays in its row, so its comments and children stay with it
-            _doc.Blocks.Insert(i, new Block { Level = v.B.Level, Type = v.B.Type, RowStyle = v.B.RowStyle == null ? null : new(v.B.RowStyle) });
+            // the text stays in its row, so its comments and children stay with it. Above the focused row is outside
+            // the branch, so there the empty row goes below it.
+            bool top = v.B.Id == Branch.Root;
+            var empty = new Block { Level = v.B.Level + (top ? 1 : 0), Type = v.B.Type, RowStyle = v.B.RowStyle == null ? null : new(v.B.RowStyle) };
+            _doc.Blocks.Insert(top ? i + 1 : i, empty);
             Commit();
             RenderRows();
-            FocusRow(v.B.Id, Caret.Start);
+            FocusRow(top ? empty.Id : v.B.Id, Caret.Start);
             return;
         }
         var (before, after) = TextRun.Split(v.B.Runs, caret);
@@ -99,7 +102,8 @@ public partial class MainWindow
     internal void ChangeIndent(int d)
     {
         var levels = OutlineTree.Indent(_doc.Blocks, _selected, d);
-        if (!levels.SequenceEqual(_doc.Blocks.Select(b => b.Level)))
+        if (!Branch.Allows(levels)) Toast("That would leave the focused branch (Ctrl+[ goes out)");
+        else if (!levels.SequenceEqual(_doc.Blocks.Select(b => b.Level)))
         {
             Mark();
             var heads = SelectedRoots().Select(i => _doc.Blocks[i]).ToList(); // as before: one may end up inside another
@@ -122,9 +126,16 @@ public partial class MainWindow
         if (_active != null) FocusRow(_active, Caret.Keep, true);
     }
 
+    /// <summary>The rows with something under them, among those on screen (all, unless a branch has the focus).</summary>
+    List<Block> Folders()
+    {
+        var (from, to, _) = Branch.Range();
+        return _doc.Blocks.Where((b, i) => i >= from && i < to && b.Id != Branch.Root && HasKids(i)).ToList();
+    }
+
     void SetAllCollapsed(bool collapse)
     {
-        var targets = _doc.Blocks.Where((b, i) => HasKids(i)).ToList();
+        var targets = Folders();
         if (targets.Count == 0) return;
         FoldChange(() =>
         {
@@ -134,13 +145,13 @@ public partial class MainWindow
 
     void ToggleAll()
     {
-        var targets = _doc.Blocks.Where((b, i) => HasKids(i)).ToList();
+        var targets = Folders();
         if (targets.Count > 0) SetAllCollapsed(targets.Any(b => !b.Collapsed));
     }
 
     void ToggleLevel(int level)
     {
-        var targets = _doc.Blocks.Where((b, i) => b.Level == level && HasKids(i)).ToList();
+        var targets = Folders().Where(b => b.Level == level).ToList();
         if (targets.Count == 0) return;
         bool collapse = targets.Any(b => !b.Collapsed);
         FoldChange(() =>
@@ -152,7 +163,7 @@ public partial class MainWindow
     /// <summary>A drop by the handle. <paramref name="sideways"/> is how many levels the drag moved right.</summary>
     internal void MoveSelected(int target, bool after, int sideways = 0)
     {
-        var plan = OutlineTree.PlanMove(_doc.Blocks, _selected, target, after, sideways);
+        var plan = Branch.PlanMove(_selected, target, after, sideways);
         if (plan == null || plan.SequenceEqual(_doc.Blocks.Select(b => (b, b.Level)))) return;
         var roots = SelectedRoots();
         var heads = roots.Select(r => _doc.Blocks[r]).ToList(); // as before: one may end up inside another

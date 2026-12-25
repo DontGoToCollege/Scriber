@@ -11,10 +11,9 @@ public partial class MainWindow
 
     void StartWith(string? file)
     {
-        var last = _settings.LastDocument;
-        if (file != null && _files.OpenPath(file)) return;
-        if (file == null && last != null && File.Exists(last) && _files.OpenPath(last)) return;
-        LoadDocument(Doc.New(), null, null);
+        Tabs.Restore(draftsOnly: file != null); // opening a file must not drop the unsaved tabs of last time
+        if (file != null) Tabs.Open(file);
+        if (Tabs.Untouched) LoadDocument(Doc.New(), null, null);
     }
 
     /// <param name="sameOutline">The open outline read again: unsent comments, replies and edits stay.</param>
@@ -36,6 +35,7 @@ public partial class MainWindow
         _selected.Clear();
         _selected.Add(_active);
         _anchor = 0;
+        Branch.Reset(sameOutline ? Branch.Root : null);
         if (!sameOutline) Review.ResetReviewState();
         RenderRows();
         Review.RenderReview();
@@ -46,6 +46,7 @@ public partial class MainWindow
         SetStatus(path != null ? "Saved" : draft != null ? "Draft (not saved as a file yet)" : "", false);
         if (path != null) _settings.AddRecent(path);
         _settings.LastDocument = path ?? draft;
+        Tabs.Remember();
         _settings.Save();
         if (FindBar.Visibility == Visibility.Visible) Find.UpdateFind();
     }
@@ -68,16 +69,10 @@ public partial class MainWindow
     void OnClosing(object? sender, CancelEventArgs e)
     {
         if (_smoke) return;
-        CommitTyping();
-        if (!_files.AutoSave(true))
+        if (!Tabs.SaveAll())
         {
-            if (Ask("The latest changes could not be saved. Close anyway and lose them?", MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning) != MessageBoxResult.Yes)
-            {
-                e.Cancel = true;
-                return;
-            }
-            _safety.KeepMine();
+            e.Cancel = true;
+            return;
         }
         _settings.Closing(_path ?? _draft);
         WindowFrame.SavePlacement(this, _settings);

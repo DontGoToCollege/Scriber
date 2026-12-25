@@ -23,6 +23,18 @@ sealed class Instances(string prefix) : IDisposable
     static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")]
     static extern bool IsWindow(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int RegisterWindowMessageW(string name);
+    [DllImport("user32.dll")]
+    static extern bool PostMessageW(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+    /// <summary>Tells a window which of its files another start wanted, so it can bring up that tab.</summary>
+    public static readonly int GoTo = RegisterWindowMessageW("Scriber.GoTo");
+    static IntPtr Mark(string key) => (IntPtr)BitConverter.ToInt64(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+    public static bool Names(IntPtr mark, string file) => mark == Mark(FileKey(file));
+
+    /// <summary>The files of the tabs that are not on screen: KeepOnly holds on to them.</summary>
+    public Func<IEnumerable<string?>>? Also { get; set; }
 
     const int Slots = 32;
     readonly Dictionary<string, MemoryMappedFile> _files = new(), _slots = new();
@@ -75,11 +87,11 @@ sealed class Instances(string prefix) : IDisposable
     /// <summary>Takes a file for this window. False when another window has it.</summary>
     public bool Claim(string file) => Take(_files, FileKey(file));
 
-    /// <summary>Lets go of every file but this one.</summary>
+    /// <summary>Lets go of every file but this one and the other tabs'.</summary>
     public void KeepOnly(string? file)
     {
-        var keep = file == null ? null : FileKey(file);
-        foreach (var key in _files.Keys.Where(k => k != keep).ToList())
+        var keep = (Also?.Invoke() ?? []).Append(file).OfType<string>().Select(FileKey).ToHashSet();
+        foreach (var key in _files.Keys.Where(k => !keep.Contains(k)).ToList())
         {
             _files[key].Dispose();
             _files.Remove(key);
@@ -126,6 +138,7 @@ sealed class Instances(string prefix) : IDisposable
                     var front = GetLastActivePopup(window); // its open dialog, if it has one
                     if (IsIconic(window)) ShowWindowAsync(window, Quiet ? 4 /* show, not activate */ : 9 /* restore */);
                     if (!Quiet) SetForegroundWindow(front == IntPtr.Zero ? window : front);
+                    PostMessageW(window, GoTo, Mark(key), IntPtr.Zero);
                     return true;
                 }
             }
@@ -143,6 +156,7 @@ sealed class Instances(string prefix) : IDisposable
 
     public void Dispose()
     {
+        Also = null;
         KeepOnly(null);
         foreach (var memory in _slots.Values) memory.Dispose();
         _slots.Clear();

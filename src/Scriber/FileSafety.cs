@@ -14,6 +14,13 @@ sealed class FileSafety(MainWindow w)
     string? _backedUp; // the file already kept as it was before this session's first change to it
     bool _conflict;    // it changed underneath, and no choice has been made yet
 
+    /// <summary>All of the above, for a tab to keep while another is on screen.</summary>
+    public (string? Seen, string? BackedUp, bool Conflict) State
+    {
+        get => (_seen, _backedUp, _conflict);
+        set => (_seen, _backedUp, _conflict) = value;
+    }
+
     /// <summary>The outline on screen was just read from <paramref name="file"/> (or is new).</summary>
     public void Opened(string? file, string? seen)
     {
@@ -79,7 +86,7 @@ sealed class FileSafety(MainWindow w)
         for (int n = 1; ; n++)
         {
             var file = Path.Combine(folder, (n == 1 ? stem : $"{stem} {n}") + AppInfo.FileExtension);
-            if (!File.Exists(file) && w._instances.Claim(file)) return file;
+            if (!File.Exists(file) && !w.Tabs.Holds(file) && w._instances.Claim(file)) return file;
         }
     }
 
@@ -160,6 +167,7 @@ sealed class FileSafety(MainWindow w)
         w.Touch(); // Scriber keeps its own copy whatever the answer
         w.Later(() =>
         {
+            if (w._doc != d) return; // another tab came up first: Save as must not save that one
             if (w.Ask($"{name} was opened from a temporary folder (such as an email attachment or a zip file), which can be " +
                       "emptied at any time.\n\nSave it somewhere safe now?\n\nNo keeps it as an unsaved outline in Scriber's own folder.",
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)

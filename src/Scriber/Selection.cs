@@ -8,6 +8,7 @@ public partial class MainWindow
 {
     internal void FocusRow(string id, Caret where = Caret.End, bool keepSelection = false)
     {
+        Branch.Include(Index(id));
         // never a row a fold hides: the next key would act on something that can't be seen
         if (Index(id) is var i and >= 0 && OutlineTree.Shown(_doc.Blocks, i) is var shown && shown != i)
             (id, where, keepSelection) = (_doc.Blocks[shown].Id, Caret.End, false);
@@ -53,9 +54,10 @@ public partial class MainWindow
     {
         ClearTextSelection();
         _selected.Clear();
-        foreach (var b in _doc.Blocks) _selected.Add(b.Id);
-        _active = _doc.Blocks[0].Id;
-        _anchor = 0;
+        var (from, to, _) = Branch.Range();
+        for (int i = from; i < to; i++) _selected.Add(_doc.Blocks[i].Id);
+        _active = _doc.Blocks[from].Id;
+        _anchor = from;
         if (!_smoke) Keyboard.Focus(OutlineScroll);
         UpdateSelectionVisuals();
     }
