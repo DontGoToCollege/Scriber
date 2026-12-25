@@ -4,7 +4,7 @@
 #   .\testpc-hands.ps1 -Exe <Scriber exe> -Part tabs,review,unposted
 #   .\testpc-hands.ps1 -Exe <Scriber exe> -Part suggest,dialogs,find,text,nav
 # filetype (testpc-filetype.ps1) goes alone: it closes Scriber.
-param([string]$Exe, [string[]]$Part, [string]$Shots = $env:TEMP)
+param([string]$Exe, [string[]]$Part, [string]$Shots = $env:TEMP, [string]$Who = 'Scriber hand checks')
 $Part = @($Part -split ',')
 $T1 = 'C:\Test\a\t.scriber'
 function Saved { Start-Sleep -Milliseconds 2200; J $T1 }
@@ -26,7 +26,7 @@ function CtrlClick([int]$X, [int]$Y) {
 
 Import-Module C:\TestPC\TestPC.psm1
 $clock = [Diagnostics.Stopwatch]::StartNew()
-Enter-TestPC 'Scriber 4.0 hand checks'
+Enter-TestPC $Who
 try {
 . "$PSScriptRoot\testpc-hands-setup.ps1" -Exe $Exe
 $S = $Shots
