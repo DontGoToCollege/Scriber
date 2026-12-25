@@ -4,17 +4,19 @@ Outline notepad with review comments (rows, indents, rich text, comments with re
 Called Outline Review Notepad up to 2.0.0. 1.5.7 was a single HTML file; 2.x was a WPF + WebView2 shell around a web
 page. **3.0.0 is a native WPF rewrite with no HTML anywhere** (decided with the owner on 2026-11-20, built the same day).
 Code map (`src\Scriber`, each file's `/// <summary>` says more):
-- No window: `Model.cs` (document, file format, import, merge), `OutlineTree.cs` (rows and levels, plain logic),
-  `Html.cs` (reads old rows and pasted HTML), `RowClipboard.cs`, `Export.cs` (text and print), `RowText.cs` (runs to
+- No window: `Model.cs` (document, file format, import, merge), `OutlineTree.cs` (rows and levels, planning indent
+  and moves, plain logic), `History.cs` (what undo keeps: only what each step changed), `Html.cs` (reads old rows and pasted HTML), `RowClipboard.cs`, `Export.cs` (text and print), `RowText.cs` (runs to
   text box and back), `RowView.cs`, `WindowFrame.cs`, `Settings.cs`, `PortablePaths.cs`.
-- Classes of their own, given the window: `Review.cs` (`ReviewPanel`), `Finder` in `Find.cs`, `Formatting` in `Format.cs`.
+- Classes of their own, given the window: `Review.cs` (`ReviewPanel`), `Finder` in `Find.cs`, `Formatting` in `Format.cs`,
+  `RowJoin.cs` (Backspace/Delete at a row's edge), `CaretMover.cs` (arrows across rows), `OnScreen.cs` (full text boxes
+  only for rows in view: loops over `_views` use `MadeBox`, since `Box` makes one).
 - `MainWindow` partials: `MainWindow.xaml.cs` (shared state, start-up), `Rows.cs` (add, split, indent, delete, move),
   `Render.cs` (drawing rows), `Selection.cs`, `Mouse.cs` (click, drag, drop), `Keys.cs`, `Clip.cs` (copy, paste),
   `Undo.cs`, `Files.cs` (open, save, drafts), `Merge.cs`, `Toolbar.cs` (and File menu), `ExportDialogs.cs`.
 - Self-check, its own class `SelfTest`: `Smoke.cs`, plus one `Smoke.<Area>.cs` per area (Rows, Keys, Speed, Files, Ui,
   Review, Find, Text, Nav); add an area's checks there, each starting from its own document. It reaches the window
   through `w.`, so a member it checks must be `internal`.
-- Keep `MainWindow` under 2000 lines in all (about 1880 now): a new job gets a class of its own.
+- Keep `MainWindow` under 2000 lines in all (about 1990 now): a new job gets a class of its own.
 
 ## 3.0 design (native rewrite)
 
@@ -66,6 +68,7 @@ Bugs found in 2.x that the rewrite must not repeat:
 Build and check:
 - `publish.ps1` keeps the archive refusal, smoke before keep, and close-and-restart of a running copy. The version is
   set in the csproj only (`AppInfo.Version` reads it).
+- `tools\tests\start-check.ps1 -Exe <built exe>` checks a real window opens (the self-check never shows one).
 - `--smoke` drives the real code without showing the window: rows, formatting, undo, comments, save, reopen, merge,
   2.x HTML import, paste parsing (plain, web, Word), export, find. It writes PASS/FAIL to `Scriber-Data\smoke.txt` and
   draws the window to `smoke.png`. Run it on a Debug build first.

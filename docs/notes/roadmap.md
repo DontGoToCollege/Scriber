@@ -4,8 +4,9 @@ Remove a line once it has shipped; delete this file when the list is empty.
 
 ## Where it stands (2026-12-24)
 
-Step 0 is done (`c97446d`, `af6862c`, `296ef60`; self-check passes). Next: start the four step 1 lanes together, once
-the PC has restarted so the 16384 MB page file applies. Run `Get-SwarmPlan.ps1` first.
+Step 0 is done. Step 1: lanes A, B and C are joined as 3.2.0, not released yet (review comes first). Lane D (files) is
+held for 3.3.0: its copy is still under `.claude\worktrees`, to be updated with `git merge main` and joined after 3.2.0
+ships.
 
 ## Order
 

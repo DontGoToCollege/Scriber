@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.2.0 (2026-12-24)
+
+Faster on long outlines, and rows behave more like text.
+
+- **`Backspace` at the start of a row joins it to the one above**, and `Delete` at its end joins the next one. Comments
+  follow the text.
+- **Arrow keys cross rows**: `Up` and `Down` keep the cursor's column, `Left` and `Right` step over a row's ends.
+- **Moving rows**: `Alt+↑` / `Alt+↓` moves a row, with everything under it, past its neighbor. `Tab` and `Shift+Tab`
+  take what's under a row with it. Dropped rows get a level that fits their new place; drag sideways to pick it.
+- `Enter`, **Add** and `Alt+Enter` no longer move comments or rows under a row onto the wrong one.
+- Deleting rows that have comments says how many went, with a one-click **Undo**.
+- **Much faster** on long outlines, and Scriber starts sooner. The download is bigger for it.
+- **Undo and redo take you to what changed.** Folding and unfolding is no longer undone, and undo never refolds rows.
+- Fewer pop-up messages. `Esc` closes Find or drops a selection of rows before it shows or hides Review.
+- `Ctrl+Shift+L` no longer erases a row's text, and the other hidden text box shortcuts (alignment, spacing and the
+  like) are off. `Ctrl+Shift+N` no longer starts a new outline.
+
 ## 3.1.0 (2026-11-20)
 
 Copying and pasting between Scriber and other programs.

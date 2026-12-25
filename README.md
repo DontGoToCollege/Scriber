@@ -11,8 +11,9 @@ single program: no installer, just run it.
 ## Use it
 
 - **Write**: each line is a row. `Enter` adds a row (text after the caret moves down with it), `Tab` and `Shift+Tab`
-  indent and outdent. Rows can be bullets or numbered, folded, dragged to a new place by their `⋮` handle, and
-  selected several at a time.
+  indent and outdent a row with everything under it, `Backspace` at the start of a row joins it to the one above, and
+  the arrow keys move from row to row. Rows can be bullets or numbered, folded, dragged to a new place by their `⋮`
+  handle (drag sideways to set the level), and selected several at a time.
 - **Format**: bold, italic, underline, font, size and text color, for the selected text or for whole rows. Rows can be
   tinted by level (Rainbow or Neon, with adjustable strength), and row numbers can be shown.
 - **Copy and paste rows** to and from other programs. Rows you copy (`Ctrl+C`, or `Ctrl+X` to cut) paste into Word,
@@ -26,7 +27,7 @@ single program: no installer, just run it.
   reply, resolve or reopen, edit, and look at a comment's history. Filter by open or resolved and sort by row or date.
   Your name is kept on your PC, not in the outline.
 - **Find** with `Ctrl+F`.
-- **Undo and redo** with `Ctrl+Z` and `Ctrl+Y`.
+- **Undo and redo** with `Ctrl+Z` and `Ctrl+Y`. The caret goes to what changed; folding is left as it is.
 
 ### Files
 
@@ -56,7 +57,10 @@ back the next time you start Scriber. Opening another outline never throws away 
 | `Ctrl+B` / `Ctrl+I` / `Ctrl+U` (rows selected) | Bold / italic / underline the whole rows |
 | `Alt`+click | Fold or unfold every row at that level |
 | `Alt+Shift`+click | Fold or unfold everything |
-| `Alt+←` / `Alt+→` | Outdent / indent |
+| `Tab` / `Shift+Tab`, `Alt+→` / `Alt+←` | Indent / outdent the row and everything under it |
+| `Alt+↑` / `Alt+↓` | Move the row and everything under it up or down |
+| `Backspace` at the start of a row, `Delete` at its end | Join it with the row above / below |
+| `↑` / `↓`, `←` / `→` | Move between rows |
 | `Alt+Enter` | New row one level up |
 | `Shift+Enter` | Line break inside a row |
 | `Ctrl+Alt+C` then `1` | Black text |
@@ -65,7 +69,7 @@ back the next time you start Scriber. Opening another outline never throws away 
 | Double-click | Comment on the row |
 | `Delete` (on an empty row or several rows) | Remove the rows and everything under them |
 | `Backspace` (on an empty row or several rows) | Remove the rows but keep what is under them |
-| `Esc` | Show or hide Review (anything typed in a comment box stays there) |
+| `Esc` | Close Find or drop a selection of rows, otherwise show or hide Review (anything typed in a comment box stays there) |
 
 ## Coming from version 2 (Outline Review Notepad)
 
@@ -93,11 +97,13 @@ makes an outline, edits, comments, saves, reopens, merges a reviewer's copy, imp
 then writes `PASS` or `FAIL` to `Scriber-Data\smoke.txt` and a picture of the window to `smoke.png`.
 
 - `src\Scriber\Model.cs`: the document and its file format, import and merge. `OutlineTree.cs`: rows and their levels.
-  `Html.cs` reads old rows and pasted HTML (only reads it; nothing is shown as HTML).
+  `Html.cs` reads old rows and pasted HTML (only reads it; nothing is shown as HTML). `History.cs`: what undo keeps.
 - `MainWindow.xaml` and its parts: `Rows.cs`, `Render.cs`, `Selection.cs`, `Mouse.cs`, `Keys.cs`, `Clip.cs`, `Undo.cs`,
   `Files.cs`, `Merge.cs`, `Toolbar.cs`, `ExportDialogs.cs` (their first lines say what each does).
 - `Review.cs` the review panel; `Find.cs` find; `Format.cs` text formatting; `Export.cs` text and print; `RowText.cs`,
-  `RowView.cs` and `RowClipboard.cs` a row's text, look and clipboard data; `Smoke*.cs` the self-check.
+  `RowView.cs` and `RowClipboard.cs` a row's text, look and clipboard data; `RowJoin.cs` joining rows;
+  `CaretMover.cs` arrow keys across rows; `OnScreen.cs` work done only for rows in view; `Smoke*.cs` the self-check.
+- `tools\tests\start-check.ps1`: checks that a built exe opens its window.
 - `tools\make-icon.ps1`: redraws `src\Scriber\app.ico`.
 
 ## License
