@@ -11,8 +11,9 @@ sealed class DocumentFiles(MainWindow w)
     internal const string OpenFilter = "Outlines and text (*.scriber, *.notepack, *.html, *.md, *.txt)|*.scriber;*.notepack;*.json;*.html;*.htm;*.md;*.markdown;*.txt|" +
                                        "Scriber outline (*.scriber)|*.scriber|All files (*.*)|*.*";
 
-    /// <summary>Files outlines were imported from since the start: nothing is ever written over them.</summary>
-    internal readonly HashSet<string> Sources = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>A file an outline was imported from, now or in an earlier run: nothing is ever written over it.</summary>
+    internal bool IsSource(string file) =>
+        (w._settings.Imported ?? "").Split('|').Contains(Path.GetFullPath(file), StringComparer.OrdinalIgnoreCase);
 
     int _failures;      // saves that failed in a row
     bool _discardDraft; // the user chose to throw the draft away
@@ -69,7 +70,7 @@ sealed class DocumentFiles(MainWindow w)
         // anything that isn't a .scriber is imported, wherever it lies: it becomes a new outline and is never written to
         if (!Path.GetExtension(file).Equals(AppInfo.FileExtension, StringComparison.OrdinalIgnoreCase))
         {
-            Sources.Add(Path.GetFullPath(file));
+            w._settings.AddImported(Path.GetFullPath(file));
             w.LoadDocument(d, null, null);
             w.Touch();
             w.Toast($"Imported {Path.GetFileName(file)}. Save it to keep it as a Scriber file.");
@@ -88,11 +89,17 @@ sealed class DocumentFiles(MainWindow w)
         return true;
     }
 
+    /// <summary>What was typed in Review and never posted is in no file: ask before it goes.</summary>
+    public bool ConfirmUnposted() => !w.Review.Unposted || w.Ask(
+        "A comment, reply or suggestion you typed hasn't been posted.\n\nClose anyway and lose it?",
+        MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+
     /// <summary>Before this document leaves its tab for good: nothing may be lost without asking.</summary>
     public bool ConfirmLeave()
     {
         _discardDraft = false;
         w.CommitTyping();
+        if (!ConfirmUnposted()) return false;
         AutoSave(true);
         if (w._path == null && !IsEmpty(w._doc))
         {
@@ -201,7 +208,7 @@ sealed class DocumentFiles(MainWindow w)
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
-        if (TextImport.Is(file) || Sources.Contains(Path.GetFullPath(file)))
+        if (TextImport.Is(file) || IsSource(file))
         {
             w.Ask($"{Path.GetFileName(file)} was not written. Save the outline as a .scriber file under its own name.",
                 MessageBoxButton.OK, MessageBoxImage.Warning);

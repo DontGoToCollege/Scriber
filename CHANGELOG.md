@@ -6,7 +6,9 @@ Tabs, suggested changes, rich text and more ways in and out.
 
 - **Tabs**: several outlines in one window. `Ctrl+T` or `Ctrl+N` opens a new tab (`Ctrl+N` used to replace the
   outline on screen), opened and recent files get their own tab, `Ctrl+W` closes one and `Ctrl+Tab` steps through them.
-  Each keeps its own undo, and the tabs come back at the next start.
+  Each keeps its own undo, and the tabs come back at the next start, also when you start by double-clicking a file
+  while Scriber is closed.
+- Closing a tab or the window **asks before dropping a comment, reply or suggestion you typed but didn't post**.
 - **Finding your way**: focus on one branch (`Ctrl+]`, back with `Ctrl+[`), an outline sidebar (`F9`), and a word
   count of the outline and of what is selected.
 - **Suggested changes**: a reviewer proposes new text for a row or for selected words, and you accept or reject it.
@@ -20,7 +22,8 @@ Tabs, suggested changes, rich text and more ways in and out.
   and headings.
 - **More fonts and sizes**, any text color, and highlight colors.
 - **Export** to Word, web page, Markdown or plain text, choose what gets printed, and open `.md` and `.txt` files as
-  new outlines (the file you opened is never written over). Lists in the Word export are typed numbers and bullets,
+  new outlines (a file you opened that way, or an old saved page, is never written over, by saving or exporting,
+  also after a restart). Lists in the Word export are typed numbers and bullets,
   not Word's automatic lists.
 - Reviewers need 4.0 too: **an outline saved by 4.0 and saved again by 3.x loses the new formatting**, the words a
   comment is about and suggested changes.

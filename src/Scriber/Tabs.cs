@@ -22,6 +22,7 @@ sealed class Tabs
         public Snapshot Committed;
         public List<Step> Undo = new(), Redo = new();
         public Action? Unsent; // puts back half-written comments, suggestions, replies and edits
+        public bool Unposted;  // and whether any of that would be lost
 
         public Tab()
         {
@@ -79,10 +80,20 @@ sealed class Tabs
             Leave();
             Add();
         }
-        if (w._files.OpenPath(file) || !added) return;
-        _tabs.RemoveAt(_at); // it could not be opened: back to where we were
-        _at = from;
-        Show(_tabs[_at]);
+        bool opened = false;
+        try
+        {
+            opened = w._files.OpenPath(file);
+        }
+        finally
+        {
+            if (!opened && added) // it could not be opened: back to where we were
+            {
+                _tabs.RemoveAt(_at);
+                _at = from;
+                Show(_tabs[_at]);
+            }
+        }
     }
 
     bool Go(string file)
@@ -129,6 +140,13 @@ sealed class Tabs
     public bool SaveAll()
     {
         w.CommitTyping();
+        // asked once, showing a tab that has something typed and not posted
+        int typed = w.Review.Unposted ? _at : Enumerable.Range(0, Count).FirstOrDefault(i => i != _at && _tabs[i].Unposted, -1);
+        if (typed >= 0)
+        {
+            Switch(typed);
+            if (!w._files.ConfirmUnposted()) return false;
+        }
         var rest = _tabs.Where((t, i) => i != _at && t.Dirty).ToList();
         if (!SaveOrAsk()) return false;
         foreach (var tab in rest)
@@ -159,6 +177,7 @@ sealed class Tabs
         var t = _tabs[_at];
         (t.Doc, t.Path, t.Draft, t.Dirty, t.Committed) = (w._doc, w._path, w._draft, w._dirty, w._committed);
         (t.Undo, t.Redo, t.Unsent) = (w._undo.ToList(), w._redo.ToList(), w.Review.Unsent());
+        t.Unposted = w.Review.Unposted;
         (t.Active, t.Branch, t.Scroll) = (w._active, w.Branch.Root, w.OutlineScroll.VerticalOffset);
         (t.Disk, t.Failures) = (w._safety.State, w._files.Failures);
     }
@@ -219,8 +238,23 @@ sealed class Tabs
         w._settings.Save();
     }
 
+    // one of last time's files: whatever is wrong with it, the others still come back
+    void Back(string file)
+    {
+        try
+        {
+            Open(file);
+        }
+        catch (Exception ex)
+        {
+            PortablePaths.Log($"tab not restored: {file}: {ex}");
+            if (Same(w._path ?? w._draft, file)) w.LoadDocument(Doc.New(), null, null); // half on screen
+        }
+    }
+
     /// <summary>At start: the tabs of last time, then the one that was on screen. A file another window has is left to
-    /// it. With <paramref name="draftsOnly"/> (a start with a file) only the unsaved ones come back.</summary>
+    /// it, without bringing that window up. With <paramref name="draftsOnly"/> (a start with a file while another
+    /// window runs) only the unsaved ones come back.</summary>
     public void Restore(bool draftsOnly = false)
     {
         var last = w._settings.LastDocument;
@@ -229,9 +263,9 @@ sealed class Tabs
             (!draftsOnly || unsaved.Equals(Path.GetDirectoryName(Path.GetFullPath(file)), StringComparison.OrdinalIgnoreCase));
         _restoring = true;
         foreach (var file in (w._settings.OpenTabs ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries))
-            if (Wanted(file) && w._instances.Claim(file)) Open(file);
+            if (Wanted(file) && w._instances.Claim(file)) Back(file);
         _restoring = false;
-        if (last != null && Wanted(last)) Open(last);
+        if (last != null && Wanted(last) && w._instances.Claim(last)) Back(last);
         if (!Untouched) SaveSession();
     }
 

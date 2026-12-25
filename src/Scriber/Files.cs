@@ -11,7 +11,8 @@ public partial class MainWindow
 
     void StartWith(string? file)
     {
-        Tabs.Restore(draftsOnly: file != null); // opening a file must not drop the unsaved tabs of last time
+        // a file opened while another window runs leaves the saved tabs to that one, but never drops unsaved ones
+        Tabs.Restore(draftsOnly: file != null && !_instances.First);
         if (file != null) Tabs.Open(file);
         if (Tabs.Untouched) LoadDocument(Doc.New(), null, null);
     }

@@ -157,6 +157,22 @@ sealed partial class ReviewPanel(MainWindow w)
         _joins.Clear();
     }
 
+    /// <summary>Whether something typed here was never posted. A suggestion box still holding the old text doesn't
+    /// count, nor does a reply to a thread that was deleted.</summary>
+    internal bool Unposted
+    {
+        get
+        {
+            var there = w._doc.Comments.SelectMany(c => c.Replies.Prepend<Message>(c)).Select(m => m.Id).ToHashSet();
+            return _drafts.Any(d => d.Key.Split(':', 2) switch
+            {
+                ["suggest", var row] => !_suggest.TryGetValue(row, out var s) || d.Value != (s.Quote?.Words ?? s.Before),
+                ["reply" or "edit", var id] => there.Contains(id) && !string.IsNullOrWhiteSpace(d.Value),
+                _ => !string.IsNullOrWhiteSpace(d.Value),
+            });
+        }
+    }
+
     /// <summary>For a tab to keep while another is on screen: returns what puts the half-written things back.</summary>
     internal Action Unsent()
     {
@@ -191,7 +207,10 @@ sealed partial class ReviewPanel(MainWindow w)
     }
 
     // what each join moved away from the row that went, so undo can give it back and redo move it again
-    sealed record Join(string To, bool Scope, bool Add, string? Draft, bool Alone, bool Out = true);
+    sealed record Join(string To, bool Scope, bool Add, string? Draft, bool Alone, bool Out = true)
+    {
+        public (string Before, (string Words, int At)? Quote)? Suggest { get; init; } // as it was, if it moved
+    }
     readonly Dictionary<string, Join> _joins = new();
 
     /// <summary>A row was joined into another: what was open or half-typed for it follows.</summary>
@@ -200,11 +219,42 @@ sealed partial class ReviewPanel(MainWindow w)
         var draft = _drafts.GetValueOrDefault("new:" + from);
         _joins[from] = new(to, _scope == from, _addMode == from, string.IsNullOrEmpty(draft) ? null : draft,
             string.IsNullOrEmpty(_drafts.GetValueOrDefault("new:" + to)));
+        bool composing = _addMode == from;
         if (_scope == from) _scope = to;
         if (_addMode == from) _addMode = to;
         if (!_closedRows.Contains(from)) _closedRows.Remove(to);
         if (_drafts.Remove("new:" + from, out var moved))
             _drafts["new:" + to] = _drafts.GetValueOrDefault("new:" + to) is { Length: > 0 } there ? there + "\n" + moved : moved;
+        MoveSuggestion(from, to, composing);
+    }
+
+    /// <summary>A suggestion being typed moves with its row's words, and is from then on about those words only, so
+    /// accepting it can't write over the rest of the joined row. One that has no place there (the other row has its
+    /// own, or its row was empty) leaves what was typed in the comment box.</summary>
+    void MoveSuggestion(string from, string to, bool composing)
+    {
+        if (!_suggest.Remove(from, out var s)) return;
+        var words = s.Quote?.Words ?? s.Before;
+        var typed = _drafts.Remove("suggest:" + from, out var t) ? t : words;
+        if (words.Length == 0 || (_suggest.ContainsKey(to) && !composing))
+        {
+            Aside(to, typed, words);
+            return;
+        }
+        if (_suggest.TryGetValue(to, out var other)) // the composer comes with this one: the other's makes way
+            Aside(to, _drafts.GetValueOrDefault("suggest:" + to, ""), other.Quote?.Words ?? other.Before);
+        var text = w._doc.Blocks[w.Index(to)].Text;
+        var quote = (words, (s.Quote?.At ?? 0) + Math.Max(0, text.Length - s.Before.Length));
+        _suggest[to] = (text.EndsWith(s.Before, StringComparison.Ordinal) ? text : s.Before, quote);
+        _drafts["suggest:" + to] = typed;
+        if (composing) _quote = quote;
+        _joins[from] = _joins[from] with { Suggest = s };
+    }
+
+    void Aside(string row, string typed, string old)
+    {
+        if (typed == old || string.IsNullOrWhiteSpace(typed)) return; // nothing of the user's in it
+        _drafts["new:" + row] = _drafts.GetValueOrDefault("new:" + row) is { Length: > 0 } there ? there + "\n" + typed : typed;
     }
 
     /// <summary>After undo or redo: a joined row that came back takes its things with it, and one that went again gives
@@ -224,6 +274,12 @@ sealed partial class ReviewPanel(MainWindow w)
         _joins[from] = j with { Out = false };
         if (j.Scope && _scope == j.To) _scope = from;
         if (j.Add && _addMode == j.To) _addMode = from;
+        if (j.Suggest is { } was && _suggest.Remove(j.To))
+        {
+            _suggest[from] = was;
+            if (_drafts.Remove("suggest:" + j.To, out var proposed)) _drafts["suggest:" + from] = proposed;
+            if (_addMode == from) _quote = was.Quote;
+        }
         if (j.Draft == null || !_drafts.TryGetValue("new:" + j.To, out var typed)) return;
         if (typed.EndsWith("\n" + j.Draft)) // behind the other row's own draft
         {

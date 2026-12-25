@@ -25,6 +25,15 @@ public sealed class Settings
     /// <summary>The files of the open tabs, joined by | (a string, so that TakeOthers can compare it).</summary>
     public string? OpenTabs { get; set; }
 
+    /// <summary>The files outlines were imported from, joined by |: Scriber never writes over them.</summary>
+    public string? Imported { get; set; }
+
+    public void AddImported(string path) => Imported = Union(Imported, path);
+
+    // only ever added to, so two windows' lists simply go together
+    static string Union(string? a, string? b) => string.Join("|",
+        $"{a}|{b}".Split('|', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.OrdinalIgnoreCase).TakeLast(200));
+
     /// <summary>The self-check must not change this PC's settings.</summary>
     public static bool ReadOnly;
 
@@ -110,8 +119,9 @@ public sealed class Settings
     {
         if (_synced == null) return;
         foreach (var p in typeof(Settings).GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance))
-            if (p.Name != nameof(Recent) && !(_closing && p.Name is nameof(LastDocument) or nameof(OpenTabs)) && Equals(p.GetValue(this), p.GetValue(_synced))) p.SetValue(this, p.GetValue(disk));
+            if (p.Name is not (nameof(Recent) or nameof(Imported)) && !(_closing && p.Name is nameof(LastDocument) or nameof(OpenTabs)) && Equals(p.GetValue(this), p.GetValue(_synced))) p.SetValue(this, p.GetValue(disk));
         Recent = disk.Recent;
+        Imported = Union(disk.Imported, Imported);
         foreach (var (path, add) in _recentChanges) Change(path, add);
     }
 

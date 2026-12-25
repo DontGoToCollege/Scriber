@@ -167,11 +167,16 @@ public static class Html
         return Math.Round(v * 2) / 2;
     }
 
-    static TextRun Run(string text, Fmt f) => new()
+    static TextRun Run(string text, Fmt f)
     {
-        Text = text, Bold = f.Bold, Italic = f.Italic, Underline = f.Underline, Font = f.Font, Size = f.Size, Color = f.Color,
-        Strike = f.Strike, Highlight = f.Highlight, Link = f.Link,
-    };
+        var run = new TextRun
+        {
+            Text = text, Bold = f.Bold, Italic = f.Italic, Underline = f.Underline, Font = f.Font, Size = f.Size, Color = f.Color,
+            Strike = f.Strike, Highlight = f.Highlight, Link = f.Link,
+        };
+        run.Clean(); // pasted HTML is as much a stranger's as a file
+        return run;
+    }
 
     /// <summary>One 2.x row (contenteditable HTML) as runs; line breaks become "\n".</summary>
     public static List<TextRun> ToRuns(string html)
@@ -247,7 +252,7 @@ public static class Html
                 case Kind.Open when BlockTags.Contains(e.Name) && !inLi:
                     Finish();
                     cur = new Item { Level = ListLevel() };
-                    var lv = Regex.Match(e.Attrs, @"mso-list:\s*(l\d+\s+level(\d+))", RegexOptions.IgnoreCase);
+                    var lv = Regex.Match(e.Attrs, @"mso-list:\s*(l\d+\s+level(\d{1,2}))", RegexOptions.IgnoreCase);
                     if (lv.Success)
                     {
                         cur.Level = int.Parse(lv.Groups[2].Value) - 1 + under;

@@ -18,7 +18,7 @@ static class TextImport
         }
         catch (DecoderFallbackException)
         {
-            return Encoding.Latin1.GetString(bytes); // an older Windows text file
+            return CodePagesEncodingProvider.Instance.GetEncoding(1252)!.GetString(bytes); // an older Windows text file
         }
     }
 

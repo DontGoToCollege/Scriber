@@ -45,8 +45,9 @@ Each outline is a `.scriber` file, like a Word document: `Ctrl+N` new tab, `Ctrl
 `Ctrl+Shift+S` save as, and **File > Open recent**. Once an outline is a file, every change is saved into it by
 itself. A new outline that hasn't been saved yet is kept as a draft in `Scriber-Data\Unsaved` beside the exe, comes
 back the next time you start Scriber, and has a **Save as file** button. Opening another file puts it in a new tab, and
-closing a tab never throws anything away without asking. **File > Open** also reads `.md` and `.txt` files into a new
-outline, and never writes over them.
+closing a tab never throws anything away without asking, a comment you typed but didn't post included. The tabs come
+back at the next start. **File > Open** also reads `.md` and `.txt` files into a new
+outline, and never writes over them, by saving or exporting.
 
 - **Autosave** runs when you pause, and every few seconds if you don't.
 - **Never overwritten silently**: if the file changed on disk since Scriber opened or saved it (cloud sync, another

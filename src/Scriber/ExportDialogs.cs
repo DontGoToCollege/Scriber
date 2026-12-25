@@ -36,15 +36,16 @@ sealed class ExportDialogs(MainWindow w)
 
     internal bool ExportTo(string file, Func<Doc, byte[]> make)
     {
-        // never over a file an outline was read from, or over an outline
-        if (w._files.Sources.Contains(Path.GetFullPath(file)) || Path.GetExtension(file).Equals(AppInfo.FileExtension, StringComparison.OrdinalIgnoreCase))
-        {
-            w.Ask($"{Path.GetFileName(file)} was not written: export to a different file from the one the outline was opened from.",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return false;
-        }
         try
         {
+            // never over a file an outline was read from (an old saved page says so itself), or over an outline
+            if (w._files.IsSource(file) || DocFile.IsSavedPage(file) ||
+                Path.GetExtension(file).Equals(AppInfo.FileExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                w.Ask($"{Path.GetFileName(file)} was not written: it holds an outline, or one was opened from it. Export to a different file.",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
             DocFile.WriteAtomic(file, make(w._doc));
             w.Toast("Exported " + Path.GetFileName(file));
             return true;

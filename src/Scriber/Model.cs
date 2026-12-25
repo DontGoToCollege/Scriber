@@ -39,11 +39,16 @@ public sealed class TextRun
     {
         Color = Color == null ? null : Hex.Parse(Color);
         Highlight = Highlight == null ? null : Hex.Parse(Highlight);
-        // a plain family name only: a path or address here would make WPF go looking for font files
-        if (Font != null && !Regex.IsMatch(Font, @"^[\p{L}\p{M}\p{N} _.\-]+$")) Font = null;
-        if (Size is double s && !(s is >= 1 and <= 400)) Size = null;
+        if (Font != null && !PlainFont(Font)) Font = null;
+        if (Size is double s && !GoodSize(s)) Size = null;
         if (Links.Safe(Link) == null) Link = null;
     }
+
+    /// <summary>A plain family name only: a path or address would make WPF go looking for font files.</summary>
+    public static bool PlainFont(string font) => Regex.IsMatch(font, @"^[\p{L}\p{M}\p{N} _.\-]+$");
+
+    /// <summary>A size WPF can lay out.</summary>
+    public static bool GoodSize(double size) => size is >= 1 and <= 400;
 
     /// <summary>Drops empty runs and joins neighbours that look the same.</summary>
     public static List<TextRun> Merge(IEnumerable<TextRun> runs)
@@ -199,6 +204,14 @@ public static partial class DocFile
 
     public static string Stamp(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
+    // where a 1.x/2.x saved page keeps its outline
+    static readonly Regex State = new(@"<script[^>]*\bid\s*=\s*[""']?(?:state|embeddedState)\b[^>]*>(.*?)</script>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    /// <summary>A 1.x/2.x page on disk with its outline inside.</summary>
+    public static bool IsSavedPage(string path) =>
+        Path.GetExtension(path).ToLowerInvariant() is ".html" or ".htm" && File.Exists(path) && State.IsMatch(File.ReadAllText(path));
+
     /// <summary>Reads a .scriber or .notepack (JSON), or a 1.x/2.x saved page (.html with the outline in
     /// &lt;script id="state"&gt;). The HTML is only searched for that JSON, never shown.</summary>
     public static Doc Parse(string text)
@@ -206,8 +219,7 @@ public static partial class DocFile
         var json = text.TrimStart('﻿', ' ', '\r', '\n', '\t');
         if (!json.StartsWith('{'))
         {
-            var m = Regex.Match(text, @"<script[^>]*\bid\s*=\s*[""']?(?:state|embeddedState)\b[^>]*>(.*?)</script>",
-                RegexOptions.Singleline | RegexOptions.IgnoreCase);
+            var m = State.Match(text);
             if (!m.Success) throw new InvalidDataException("There is no outline in this file.");
             json = m.Groups[1].Value.Trim();
         }
@@ -362,7 +374,7 @@ public static class Hex
     {
         if (string.IsNullOrWhiteSpace(s)) return null;
         s = s.Trim();
-        var m = Regex.Match(s, @"^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)");
+        var m = Regex.Match(s, @"^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})");
         if (m.Success)
             return "#" + string.Concat(Enumerable.Range(1, 3).Select(i => Math.Min(255, int.Parse(m.Groups[i].Value)).ToString("X2")));
         try

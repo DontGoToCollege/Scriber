@@ -260,6 +260,7 @@ sealed partial class SelfTest(MainWindow w)
             CheckFind();
             CheckText();
             CheckNav();
+            CheckSafety();
 
             File.WriteAllText(report, $"PASS Scriber {AppInfo.Version} self-check\n" + string.Join("\n", _log) + "\n");
         }

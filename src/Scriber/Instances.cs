@@ -105,6 +105,17 @@ sealed class Instances(string prefix) : IDisposable
         return !_files.ContainsKey(key) && Show(key);
     }
 
+    /// <summary>No other window was running when this one, started with a file, joined.</summary>
+    public bool First { get; private set; }
+
+    bool Free(int n)
+    {
+        var probe = new Dictionary<string, MemoryMappedFile>();
+        if (!Take(probe, SlotKey(n))) return false;
+        probe[SlotKey(n)].Dispose();
+        return true;
+    }
+
     /// <summary>Counts this process as a Scriber window. A start with no file (<paramref name="newWindow"/> false)
     /// brings a running window forward instead and returns false.</summary>
     public bool Join(bool newWindow)
@@ -118,7 +129,11 @@ sealed class Instances(string prefix) : IDisposable
             if (Show(SlotKey(0))) return false;
         }
         for (int n = 0; n < Slots; n++)
-            if (Take(_slots, SlotKey(n))) break;
+            if (Take(_slots, SlotKey(n)))
+            {
+                First = n == 0 && Enumerable.Range(1, Slots - 1).All(Free);
+                break;
+            }
         return true;
     }
 

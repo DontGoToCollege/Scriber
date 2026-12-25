@@ -26,7 +26,7 @@ Code map (`src\Scriber`, each file's `/// <summary>` says more):
   `Render.cs` (drawing rows), `Selection.cs`, `Mouse.cs` (click, drag, drop), `Keys.cs`, `Clip.cs` (copy, paste),
   `Undo.cs`, `Files.cs` (putting a document on screen, restore, closing), `Merge.cs`, `Toolbar.cs` (and File menu).
 - Self-check, its own class `SelfTest`: `Smoke.cs`, plus one `Smoke.<Area>.cs` per area (Rows, Keys, Speed, Files, Ui,
-  Review, Find, Text, Nav); add an area's checks there, each starting from its own document. It reaches the window
+  Review, Find, Text, Nav, Safety); add an area's checks there, each starting from its own document. It reaches the window
   through `w.`, so a member it checks must be `internal`.
 - Keep `MainWindow` under 2000 lines in all (about 1995 now): a new job gets a class of its own.
 

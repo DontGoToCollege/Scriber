@@ -104,8 +104,8 @@ sealed record RowFmt(string Font, double Size, string Color, bool Bold, bool Ita
         var weight = G("font-weight");
         var (size, heading) = b.Heading switch { 1 => (28.0, true), 2 => (22.0, true), 3 => (18.0, true), _ => (DefaultSize, false) };
         return new(
-            Html.FirstFamily(b.RowStyle?.GetValueOrDefault("font-family")) ?? DefaultFont,
-            Html.ParseSize(G("font-size")) ?? size,
+            Html.FirstFamily(b.RowStyle?.GetValueOrDefault("font-family")) is { } font && TextRun.PlainFont(font) ? font : DefaultFont,
+            Html.ParseSize(G("font-size")) is double px && TextRun.GoodSize(px) ? px : size,
             Hex.Parse(G("color")) ?? Ink,
             weight == null ? heading : weight is "bold" or "bolder" || (int.TryParse(weight, out var w) && w >= 600),
             G("font-style") is "italic" or "oblique",
