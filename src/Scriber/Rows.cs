@@ -129,7 +129,6 @@ public partial class MainWindow
         {
             foreach (var b in targets) b.Collapsed = collapse;
         });
-        Toast(collapse ? "All rows collapsed" : "All rows expanded");
     }
 
     void ToggleAll()
@@ -164,7 +163,6 @@ public partial class MainWindow
         foreach (var i in SelectedRoots()) OutlineTree.Reveal(_doc.Blocks, i);
         Commit();
         RenderRows();
-        Toast("Rows moved");
     }
 
     /// <summary>Alt+Up/Down: the row or selection moves up or down among its neighbours, branch and all.</summary>

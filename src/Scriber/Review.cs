@@ -94,6 +94,16 @@ sealed class ReviewPanel(MainWindow w)
         if (!_review && hadFocus && w._active != null) w.FocusRow(w._active, Caret.Keep, true);
     }
 
+    /// <summary>A row was joined into another: what was open or half-typed for it follows.</summary>
+    public void RowJoined(string from, string to)
+    {
+        if (_scope == from) _scope = to;
+        if (_addMode == from) _addMode = to;
+        if (_expandedRows.Contains(from)) _expandedRows.Add(to);
+        if (_drafts.Remove("new:" + from, out var moved))
+            _drafts["new:" + to] = _drafts.GetValueOrDefault("new:" + to) is { Length: > 0 } there ? there + "\n" + moved : moved;
+    }
+
     public void OpenAdd(string id)
     {
         _review = true;

@@ -24,6 +24,17 @@ public partial class MainWindow
         _chordTimer.Stop();
     }
 
+    /// <summary>Esc closes what is open or selected first, and only then shows or hides Review (where a typed comment
+    /// stays put).</summary>
+    internal void Escape(bool review)
+    {
+        if (_chord) EndChord();
+        else if (ColorPopup.IsOpen) ColorPopup.IsOpen = false;
+        else if (FindBar.Visibility == Visibility.Visible) Find.CloseFind();
+        else if (_selected.Count > 1) FocusRow(_active != null && _selected.Contains(_active) ? _active : TargetRows()[0].Id, Caret.Keep);
+        else if (review) Review.ToggleReview();
+    }
+
     void OnKey(object sender, KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
@@ -32,6 +43,7 @@ public partial class MainWindow
         var focus = Keyboard.FocusedElement;
         var row = (focus as RichTextBox)?.Tag as RowView;
         bool inTextBox = focus is TextBox;
+        if (key is not (Key.Up or Key.Down)) _mover?.Forget();
 
         if (alt && ctrl && !shift && key == Key.C)
         {
@@ -47,12 +59,20 @@ public partial class MainWindow
             e.Handled = true;
             return;
         }
+        // an open menu or dropdown closes itself
+        if (key == Key.Escape && focus is not (MenuItem or System.Windows.Controls.ContextMenu or ComboBoxItem or ComboBox { IsDropDownOpen: true }))
+        {
+            Escape(focus != TitleBox);
+            e.Handled = true;
+            return;
+        }
         if (ctrl && !alt)
         {
             switch (key)
             {
                 case Key.N:
-                    NewDocument();
+                    // Ctrl+Shift+N does nothing
+                    if (!shift) NewDocument();
                     e.Handled = true;
                     return;
                 case Key.O:
@@ -76,22 +96,12 @@ public partial class MainWindow
         }
         if (focus == FindBox)
         {
-            if (key == Key.Enter) Find.StepFind(shift ? -1 : 1);
-            else if (key == Key.Escape) Find.CloseFind();
-            else return;
+            if (key != Key.Enter) return;
+            Find.StepFind(shift ? -1 : 1);
             e.Handled = true;
             return;
         }
-        if (inTextBox)
-        {
-            // Esc hides the panel; whatever was typed in a comment box stays there
-            if (key == Key.Escape && focus != TitleBox)
-            {
-                Review.ToggleReview();
-                e.Handled = true;
-            }
-            return;
-        }
+        if (inTextBox) return;
 
         if (ctrl && key == Key.Z)
         {
@@ -102,12 +112,6 @@ public partial class MainWindow
         if (ctrl && key == Key.Y)
         {
             Redo();
-            e.Handled = true;
-            return;
-        }
-        if (key == Key.Escape)
-        {
-            Review.ToggleReview();
             e.Handled = true;
             return;
         }
@@ -187,6 +191,13 @@ public partial class MainWindow
             return;
         }
 
+        // Backspace at the start of a row, or Delete at its end, joins it with its neighbour
+        if (!alt && !rowMode && row != null && (key == Key.Back || (key == Key.Delete && !shift)) && RowJoin.Try(this, row, key == Key.Back ? -1 : 1))
+        {
+            e.Handled = true;
+            return;
+        }
+
         // Delete and Backspace edit text while typing; they remove rows only for an empty row or several selected rows.
         if (key == Key.Delete && !ctrl && !alt)
         {
@@ -218,9 +229,13 @@ public partial class MainWindow
             e.Handled = true;
             return;
         }
-        if (key is Key.Up or Key.Down && mods == ModifierKeys.None && OnEdgeLine(row.Box, key == Key.Up ? -1 : 1))
-            e.Handled = MoveToRow(key == Key.Up ? -1 : 1);
+        if ((key is Key.Up or Key.Down && mods == ModifierKeys.None) ||
+            (key is Key.Left or Key.Right && mods is ModifierKeys.None or ModifierKeys.Control))
+            e.Handled = Mover.Move(row, key);
     }
+
+    CaretMover? _mover;
+    internal CaretMover Mover => _mover ??= new(this);
 
     static IDataObject? SafeClipboard()
     {

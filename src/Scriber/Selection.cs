@@ -16,14 +16,18 @@ public partial class MainWindow
         }
         _anchor = Math.Max(0, Index(id));
         UpdateSelectionVisuals();
-        if (_smoke || !_views.TryGetValue(id, out var v)) return;
-        // at once, not queued: keys typed right after Enter or Tab must land in the new row
+        if (!_views.TryGetValue(id, out var v)) return;
         var box = v.Box; // made now if the row had none
-        Rows.UpdateLayout(); // a new row or box must be laid out before focus and scrolling (nothing to do otherwise)
-        box.Focus();
+        // the self-check places the caret too; only layout, focus and scrolling need a window
+        if (!_smoke)
+        {
+            // at once, not queued: keys typed right after Enter or Tab must land in the new row
+            Rows.UpdateLayout(); // a new row or box must be laid out before focus and scrolling (nothing to do otherwise)
+            box.Focus();
+        }
         if (where == Caret.End) v.Box.CaretPosition = v.Box.Document.ContentEnd;
         else if (where == Caret.Start) v.Box.CaretPosition = v.Box.Document.ContentStart;
-        v.Root.BringIntoView();
+        if (!_smoke) v.Root.BringIntoView();
     }
 
     bool MoveToRow(int dir)
@@ -51,7 +55,6 @@ public partial class MainWindow
         _anchor = 0;
         if (!_smoke) Keyboard.Focus(OutlineScroll);
         UpdateSelectionVisuals();
-        Toast($"{_doc.Blocks.Count} rows selected");
     }
 
     void ClearTextSelection()

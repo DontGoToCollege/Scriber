@@ -49,7 +49,7 @@ sealed class Formatting(MainWindow w)
             "italic" => r => r.Italic = null,
             _ => r => r.Underline = null,
         };
-        FormatRows(prop, off ? null : on, strip, off ? "unformatted" : "formatted");
+        FormatRows(prop, off ? null : on, strip);
     }
 
     public void ApplyFont(string font)
@@ -66,7 +66,6 @@ sealed class Formatting(MainWindow w)
     {
         if (remember) w._doc.LastTextColor = hex;
         if (!FormatSelection(TextElement.ForegroundProperty, Br(hex))) FormatRows("color", hex, r => r.Color = null);
-        if (!remember) w.Toast(hex == "#000000" ? "Black applied" : "Last used color applied");
     }
 
     bool FormatSelection(DependencyProperty dp, object value)
@@ -77,13 +76,12 @@ sealed class Formatting(MainWindow w)
         v.B.Runs = ReadBox(v);
         w.Commit();
         RefreshFormatControls();
-        w.Toast("Selected text formatted");
         if (!w._smoke) v.Box.Focus();
         return true;
     }
 
     /// <summary>Sets (or with null, removes) a whole-row style and drops the same property from the row's runs.</summary>
-    void FormatRows(string prop, string? css, Action<TextRun> strip, string done = "formatted")
+    void FormatRows(string prop, string? css, Action<TextRun> strip)
     {
         var rows = w.TargetRows();
         if (rows.Count == 0) return;
@@ -103,7 +101,6 @@ sealed class Formatting(MainWindow w)
         }
         w.Commit();
         RefreshFormatControls();
-        w.Toast($"{rows.Count} row{S(rows.Count)} {done}");
         if (w._active != null) w.FocusRow(w._active, Caret.Keep, true);
     }
 

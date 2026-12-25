@@ -120,7 +120,6 @@ public partial class MainWindow
             if (!_smoke) Keyboard.Focus(OutlineScroll);
             UpdateSelectionVisuals();
         }
-        Toast($"{clones.Count} row{S(clones.Count)} duplicated");
     }
 
     void ShowPasteNote(List<Block> rows)
@@ -161,7 +160,6 @@ public partial class MainWindow
         }
         Commit();
         RenderRows();
-        Toast("Kept the text only");
     }
 
     // ---------- paste ----------
@@ -202,7 +200,6 @@ public partial class MainWindow
         v.Box.Selection.Select(v.Box.Selection.End, v.Box.Selection.End);
         v.B.Runs = ReadBox(v);
         Commit();
-        if (plainOnly) Toast("Pasted as plain text");
     }
 
     /// <summary>Several pasted rows never replace the row's text: they go below it (split at the caret), or above it
