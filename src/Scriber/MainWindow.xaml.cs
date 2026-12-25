@@ -80,6 +80,7 @@ public partial class MainWindow : Window
         _backups = new(smoke ? Path.Combine(PortablePaths.DataDir, "smoke-files", "backups") : PortablePaths.BackupDir);
         Theme.Apply(!smoke && _settings.Dark);
         InitializeComponent();
+        _committed = Core(); // the blank outline: without this, opening the first file takes it for one typed into
         Look = new(this);
         Sheet = new(this);
         Words = new(this);

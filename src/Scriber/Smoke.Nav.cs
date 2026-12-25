@@ -149,6 +149,14 @@ sealed partial class SelfTest
         Check(w.Tabs.Count == 2 && TextOf(b) == "B mine" && other.Claim(b) && !other.Claim(a), "a closed tab lets go of its file");
         other.KeepOnly(null);
 
+        // a window just started, its blank outline never loaded as a document
+        using (var mine = new Instances(w._instances.Prefix + "-fresh") { Patience = TimeSpan.Zero, Quiet = true })
+        {
+            var fresh = new MainWindow(true, null, mine);
+            fresh.Tabs.Open(a);
+            Check(fresh.Tabs.Count == 1 && fresh._path == a, "a window just started opens its first file in place of the blank tab");
+        }
+
         // and back at the next start
         var c = Path.Combine(dir, "c.scriber");
         w.Tabs.Open(one);
