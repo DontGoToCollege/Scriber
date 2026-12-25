@@ -1,0 +1,163 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+using static Scriber.MainWindow;
+
+namespace Scriber;
+
+/// <summary>A row's text in its text box: runs to inlines and back, character offsets and caret lines.</summary>
+static class RowText
+{
+    /// <summary>Fills a row's text box from its runs. The row's look goes on the document so new typing gets it.</summary>
+    public static void Load(RowView v)
+    {
+        var st = RowFmt.Of(v.B);
+        var doc = v.Box.Document;
+        doc.FontFamily = new FontFamily(st.Font);
+        doc.FontSize = st.Size;
+        doc.FontWeight = st.Bold ? FontWeights.Bold : FontWeights.Normal;
+        doc.FontStyle = st.Italic ? FontStyles.Italic : FontStyles.Normal;
+        doc.Foreground = Br(st.Color);
+        var p = new Paragraph { Margin = new Thickness(0) };
+        p.Inlines.AddRange(Inlines(v.B, st));
+        if (p.Inlines.Count == 0 && st.Underline) p.Inlines.Add(new Run("") { TextDecorations = TextDecorations.Underline });
+        doc.Blocks.Clear();
+        doc.Blocks.Add(p);
+    }
+
+    /// <summary>A row's runs as WPF inlines ("\n" becomes a line break). Underline can't be inherited, so the row's
+    /// underline is set on each run.</summary>
+    public static IEnumerable<Inline> Inlines(Block b, RowFmt st)
+    {
+        foreach (var r in b.Runs)
+        {
+            var parts = r.Text.Split('\n');
+            for (int k = 0; k < parts.Length; k++)
+            {
+                if (k > 0) yield return new LineBreak();
+                if (parts[k].Length == 0) continue;
+                var run = new Run(parts[k]);
+                if (r.Bold is bool bold) run.FontWeight = bold ? FontWeights.Bold : FontWeights.Normal;
+                if (r.Italic is bool it) run.FontStyle = it ? FontStyles.Italic : FontStyles.Normal;
+                if (r.Font != null) run.FontFamily = new FontFamily(r.Font);
+                if (r.Size is double s) run.FontSize = s;
+                if (r.Color != null) run.Foreground = Br(r.Color);
+                if (r.Underline ?? st.Underline) run.TextDecorations = TextDecorations.Underline;
+                yield return run;
+            }
+        }
+    }
+
+    /// <summary>Reads a row's text box back into runs, keeping only what differs from the row's own look.</summary>
+    public static List<TextRun> ReadBox(RowView v)
+    {
+        var st = RowFmt.Of(v.B);
+        var list = new List<TextRun>();
+        bool first = true;
+        foreach (var block in v.Box.Document.Blocks)
+        {
+            if (block is not Paragraph p) continue;
+            if (!first) list.Add(new TextRun { Text = "\n" });
+            first = false;
+            Walk(p.Inlines);
+        }
+        return TextRun.Merge(list);
+
+        void Walk(InlineCollection inlines)
+        {
+            foreach (var x in inlines)
+            {
+                if (x is Run r) list.Add(Read(r));
+                else if (x is LineBreak) list.Add(new TextRun { Text = "\n" });
+                else if (x is Span s) Walk(s.Inlines);
+            }
+        }
+
+        TextRun Read(Run r)
+        {
+            bool bold = r.FontWeight.ToOpenTypeWeight() >= 600;
+            bool italic = r.FontStyle != FontStyles.Normal;
+            var font = Html.FirstFamily(r.FontFamily.Source) ?? st.Font;
+            double size = Math.Round(r.FontSize * 2) / 2;
+            var color = r.Foreground is SolidColorBrush b ? Hex.Of(b.Color) : st.Color;
+            bool underline = false;
+            for (DependencyObject? d = r; d is TextElement t; d = t.Parent)
+                if ((t is Inline i ? i.TextDecorations : (t as Paragraph)?.TextDecorations) is { } deco &&
+                    deco.Any(x => x.Location == TextDecorationLocation.Underline)) underline = true;
+            return new TextRun
+            {
+                Text = r.Text,
+                Bold = bold != st.Bold ? bold : null,
+                Italic = italic != st.Italic ? italic : null,
+                Underline = underline != st.Underline ? underline : null,
+                Font = !string.Equals(font, st.Font, StringComparison.OrdinalIgnoreCase) ? font : null,
+                Size = Math.Abs(size - st.Size) > 0.1 ? size : null,
+                Color = color != st.Color ? color : null,
+            };
+        }
+    }
+
+    /// <summary>Character offset of a position in a row, counting a line break as one character (like Block.Text).</summary>
+    public static int CharOffset(FlowDocument doc, TextPointer target)
+    {
+        int n = 0;
+        bool first = true;
+        for (var p = doc.ContentStart; p != null && p.CompareTo(target) < 0; p = p.GetNextContextPosition(LogicalDirection.Forward))
+        {
+            var ctx = p.GetPointerContext(LogicalDirection.Forward);
+            if (ctx == TextPointerContext.Text)
+            {
+                int len = p.GetTextRunLength(LogicalDirection.Forward);
+                if (p.GetPositionAtOffset(len).CompareTo(target) > 0) return n + p.GetOffsetToPosition(target);
+                n += len;
+            }
+            else if (ctx == TextPointerContext.ElementStart)
+            {
+                var el = p.GetAdjacentElement(LogicalDirection.Forward);
+                if (el is LineBreak || (el is Paragraph && !first)) n++;
+                if (el is Paragraph) first = false;
+            }
+        }
+        return n;
+    }
+
+    public static TextPointer PointerAt(FlowDocument doc, int offset)
+    {
+        bool first = true;
+        for (var p = doc.ContentStart; p != null; p = p.GetNextContextPosition(LogicalDirection.Forward))
+        {
+            var ctx = p.GetPointerContext(LogicalDirection.Forward);
+            if (ctx == TextPointerContext.Text)
+            {
+                int len = p.GetTextRunLength(LogicalDirection.Forward);
+                if (offset <= len) return p.GetPositionAtOffset(offset);
+                offset -= len;
+            }
+            else if (ctx == TextPointerContext.ElementStart)
+            {
+                var el = p.GetAdjacentElement(LogicalDirection.Forward);
+                if (el is LineBreak || (el is Paragraph && !first))
+                {
+                    if (offset == 0) return p;
+                    offset--;
+                }
+                if (el is Paragraph) first = false;
+            }
+            else if (ctx == TextPointerContext.None) return p;
+        }
+        return doc.ContentEnd;
+    }
+
+    public static bool OnEdgeLine(RichTextBox box, int dir)
+    {
+        box.CaretPosition.GetLineStartPosition(dir, out int moved);
+        return moved == 0;
+    }
+
+    public static bool AllTextSelected(RowView v)
+    {
+        var all = new System.Windows.Documents.TextRange(v.Box.Document.ContentStart, v.Box.Document.ContentEnd).Text.TrimEnd('\r', '\n');
+        return all.Length == 0 || v.Box.Selection.Text.TrimEnd('\r', '\n').Length >= all.Length;
+    }
+}

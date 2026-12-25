@@ -3,6 +3,7 @@ using System.Windows;
 
 namespace Scriber;
 
+/// <summary>Start-up: opens the window (or runs the self-check) and catches what nothing else did.</summary>
 public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
@@ -26,7 +27,7 @@ public partial class App : Application
         var window = new MainWindow(smoke, file);
         if (smoke)
         {
-            window.RunSmoke();
+            new SelfTest(window).RunSmoke();
             Shutdown();
             return;
         }

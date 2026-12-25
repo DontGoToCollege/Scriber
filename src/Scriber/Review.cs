@@ -1,53 +1,63 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using static Scriber.MainWindow;
 
 namespace Scriber;
 
 /// <summary>The review panel: comments on rows, replies, resolve, edit with history, filters and sorting.</summary>
-public partial class MainWindow
+sealed class ReviewPanel(MainWindow w)
 {
-    bool _review;
+    internal bool _review;
     string _filter = "open";
     string? _scope, _addMode;                // one row's comments / adding comments to one row
     readonly List<string> _session = new(); // comments added since "Add comments" opened
-    readonly HashSet<string> _expandedRows = new(), _expandedThreads = new(), _openBoxes = new();
-    readonly Dictionary<string, string> _drafts = new(); // unsent text, kept when the panel hides or redraws
+    readonly HashSet<string> _expandedRows = new(), _openBoxes = new();
+    internal readonly HashSet<string> _expandedThreads = new();
+    internal readonly Dictionary<string, string> _drafts = new(); // unsent text, kept when the panel hides or redraws
     string? _focusAfterRender;
     bool _settingComposer;
 
-    void WireReview()
+    public void Wire()
     {
-        NameBox.Text = _settings.ReviewerName;
-        NameBox.TextChanged += (_, _) =>
+        w.NameBox.Text = w._settings.ReviewerName;
+        w.NameBox.TextChanged += (_, _) =>
         {
-            _settings.ReviewerName = NameBox.Text.Trim();
-            NameBox.BorderBrush = Br("#DBE2EA");
+            w._settings.ReviewerName = w.NameBox.Text.Trim();
+            w.NameBox.BorderBrush = Br("#DBE2EA");
         };
-        NameBox.LostKeyboardFocus += (_, _) => _settings.Save();
-        FilterOpen.Click += (_, _) => SetFilter("open");
-        FilterResolved.Click += (_, _) => SetFilter("resolved");
-        FilterAll.Click += (_, _) => SetFilter("all");
-        SortKey.ItemsSource = new[] { "Row number", "Modified date", "Created date" };
-        SortKey.SelectionChanged += (_, _) =>
+        w.NameBox.LostKeyboardFocus += (_, _) => w._settings.Save();
+        w.FilterOpen.Click += (_, _) => SetFilter("open");
+        w.FilterResolved.Click += (_, _) => SetFilter("resolved");
+        w.FilterAll.Click += (_, _) => SetFilter("all");
+        w.SortKey.ItemsSource = new[] { "Row number", "Modified date", "Created date" };
+        w.SortKey.SelectionChanged += (_, _) =>
         {
-            if (_syncing) return;
-            _doc.Sort.Key = SortKey.SelectedIndex switch { 1 => "modified", 2 => "created", _ => "row" };
-            _doc.Sort.Dir = _doc.Sort.Key == "row" ? "asc" : "desc";
-            Touch();
+            if (w._syncing) return;
+            w._doc.Sort.Key = w.SortKey.SelectedIndex switch { 1 => "modified", 2 => "created", _ => "row" };
+            w._doc.Sort.Dir = w._doc.Sort.Key == "row" ? "asc" : "desc";
+            w.Touch();
             RenderReview();
         };
-        SortDir.Click += (_, _) =>
+        w.SortDir.Click += (_, _) =>
         {
-            _doc.Sort.Dir = _doc.Sort.Dir == "asc" ? "desc" : "asc";
-            Touch();
+            w._doc.Sort.Dir = w._doc.Sort.Dir == "asc" ? "desc" : "asc";
+            w.Touch();
             RenderReview();
         };
-        NewComment.TextChanged += (_, _) =>
+        w.NewComment.TextChanged += (_, _) =>
         {
-            if (!_settingComposer && _addMode != null) _drafts["new:" + _addMode] = NewComment.Text;
+            if (!_settingComposer && _addMode != null) _drafts["new:" + _addMode] = w.NewComment.Text;
         };
-        PostButton.Click += (_, _) => PostComment();
+        w.PostButton.Click += (_, _) => PostComment();
+    }
+
+    /// <summary>Opens the panel on every row's comments (after a merge).</summary>
+    public void ShowAll()
+    {
+        _review = true;
+        _addMode = _scope = null;
+        RenderReview();
     }
 
     void SetFilter(string f)
@@ -56,7 +66,7 @@ public partial class MainWindow
         RenderReview();
     }
 
-    void ResetReviewState()
+    public void ResetReviewState()
     {
         _scope = _addMode = null;
         _session.Clear();
@@ -66,9 +76,9 @@ public partial class MainWindow
         _drafts.Clear();
     }
 
-    void ToggleReview()
+    public void ToggleReview()
     {
-        bool hadFocus = ReviewPane.IsKeyboardFocusWithin;
+        bool hadFocus = w.ReviewPane.IsKeyboardFocusWithin;
         _review = !_review;
         if (!_review)
         {
@@ -81,25 +91,25 @@ public partial class MainWindow
             }
         }
         RenderReview();
-        if (!_review && hadFocus && _active != null) FocusRow(_active, Caret.Keep, true);
+        if (!_review && hadFocus && w._active != null) w.FocusRow(w._active, Caret.Keep, true);
     }
 
-    void OpenAdd(string id)
+    public void OpenAdd(string id)
     {
         _review = true;
         if (_addMode != id) _session.Clear();
         _addMode = id;
         _scope = null;
         RenderReview();
-        if (!_smoke)
-            Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        if (!w._smoke)
+            w.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
             {
-                NewComment.Focus();
-                NewComment.CaretIndex = NewComment.Text.Length;
+                w.NewComment.Focus();
+                w.NewComment.CaretIndex = w.NewComment.Text.Length;
             });
     }
 
-    void OpenScope(string id, string filter)
+    public void OpenScope(string id, string filter)
     {
         _review = true;
         _scope = id;
@@ -109,96 +119,90 @@ public partial class MainWindow
         RenderReview();
     }
 
-    string RowPreview(string blockId)
-    {
-        int i = Index(blockId);
-        if (i < 0) return "Deleted row";
-        var t = _doc.Blocks[i].Text.Replace('\n', ' ').Trim();
-        return $"{i + 1} | {(t.Length > 90 ? t[..90] + "…" : t)}";
-    }
+    string RowPreview(string blockId) => OutlineTree.Preview(w._doc.Blocks, blockId);
 
-    void RenderReview()
+    public void RenderReview()
     {
-        ReviewPane.Visibility = _review ? Visibility.Visible : Visibility.Collapsed;
-        ReviewColumn.Width = new GridLength(_review ? 400 : 0);
-        ReviewToggle.Background = Br(_review ? "#DBEAFE" : "#FFFFFF");
-        ReviewToggle.BorderBrush = Br(_review ? "#93C5FD" : "#DBE2EA");
+        w.ReviewPane.Visibility = _review ? Visibility.Visible : Visibility.Collapsed;
+        w.ReviewColumn.Width = new GridLength(_review ? 400 : 0);
+        w.ReviewToggle.Background = Br(_review ? "#DBEAFE" : "#FFFFFF");
+        w.ReviewToggle.BorderBrush = Br(_review ? "#93C5FD" : "#DBE2EA");
         if (!_review) return;
 
-        if (NameBox.Text.Trim() != _settings.ReviewerName) NameBox.Text = _settings.ReviewerName;
-        OpenCount.Text = $"{_doc.Comments.Count(c => !c.Resolved)} open";
-        foreach (var (b, f) in new[] { (FilterOpen, "open"), (FilterResolved, "resolved"), (FilterAll, "all") })
+        if (w.NameBox.Text.Trim() != w._settings.ReviewerName) w.NameBox.Text = w._settings.ReviewerName;
+        w.OpenCount.Text = $"{w._doc.Comments.Count(c => !c.Resolved)} open";
+        foreach (var (b, f) in new[] { (w.FilterOpen, "open"), (w.FilterResolved, "resolved"), (w.FilterAll, "all") })
         {
             b.Background = Br(_filter == f ? "#2563EB" : "#FFFFFF");
             b.Foreground = Br(_filter == f ? "#FFFFFF" : "#172033");
         }
-        ScopePanel.Children.Clear();
-        CommentsList.Children.Clear();
+        w.ScopePanel.Children.Clear();
+        w.CommentsList.Children.Clear();
 
         if (_addMode != null)
         {
-            ReviewTitle.Text = "Add comments";
-            ScopePanel.Children.Add(ScopeLine(RowPreview(_addMode), SmallButton("Done", () =>
+            w.ReviewTitle.Text = "Add comments";
+            w.ScopePanel.Children.Add(ScopeLine(RowPreview(_addMode), SmallButton("Done", () =>
             {
                 _addMode = null;
                 _session.Clear();
                 _review = false;
                 RenderReview();
-                if (_active != null) FocusRow(_active, Caret.Keep, true);
+                if (w._active != null) w.FocusRow(w._active, Caret.Keep, true);
             }), buttonFirst: false));
-            SortBar.Visibility = Visibility.Collapsed;
-            Composer.Visibility = Visibility.Visible;
+            w.SortBar.Visibility = Visibility.Collapsed;
+            w.Composer.Visibility = Visibility.Visible;
             SetComposer(_drafts.GetValueOrDefault("new:" + _addMode, ""));
-            var mine = _doc.Comments.Where(c => _session.Contains(c.Id)).ToList();
+            var mine = w._doc.Comments.Where(c => _session.Contains(c.Id)).ToList();
             RenderGroups(mine, true);
-            if (mine.Count == 0) CommentsList.Children.Add(Muted("Only comments added in this session appear here."));
+            if (mine.Count == 0) w.CommentsList.Children.Add(Muted("Only comments added in this session appear here."));
             return;
         }
 
-        Composer.Visibility = Visibility.Collapsed;
-        SortBar.Visibility = Visibility.Visible;
-        ReviewTitle.Text = _scope != null ? "Row reviews" : "Review";
+        w.Composer.Visibility = Visibility.Collapsed;
+        w.SortBar.Visibility = Visibility.Visible;
+        w.ReviewTitle.Text = _scope != null ? "Row reviews" : "Review";
         if (_scope != null)
-            ScopePanel.Children.Add(ScopeLine(RowPreview(_scope), SmallButton("All rows", () =>
+            w.ScopePanel.Children.Add(ScopeLine(RowPreview(_scope), SmallButton("All rows", () =>
             {
                 _scope = null;
                 RenderReview();
             }), buttonFirst: true));
-        _syncing = true;
-        SortKey.SelectedIndex = _doc.Sort.Key switch { "modified" => 1, "created" => 2, _ => 0 };
-        _syncing = false;
-        SortDir.Content = _doc.Sort.Dir == "asc" ? "↑" : "↓";
+        w._syncing = true;
+        w.SortKey.SelectedIndex = w._doc.Sort.Key switch { "modified" => 1, "created" => 2, _ => 0 };
+        w._syncing = false;
+        w.SortDir.Content = w._doc.Sort.Dir == "asc" ? "↑" : "↓";
         var list = Filtered();
         RenderGroups(list, false);
-        if (list.Count == 0) CommentsList.Children.Add(Muted("No matching review threads."));
+        if (list.Count == 0) w.CommentsList.Children.Add(Muted("No matching review threads."));
     }
 
     void SetComposer(string text)
     {
         _settingComposer = true;
-        if (NewComment.Text != text) NewComment.Text = text;
+        if (w.NewComment.Text != text) w.NewComment.Text = text;
         _settingComposer = false;
     }
 
     List<Comment> Filtered()
     {
-        var list = _doc.Comments.Where(c => (_scope == null || c.BlockId == _scope) &&
+        var list = w._doc.Comments.Where(c => (_scope == null || c.BlockId == _scope) &&
                                             (_filter == "all" || (_filter == "open" ? !c.Resolved : c.Resolved)));
-        Func<Comment, IComparable> key = _doc.Sort.Key switch
+        Func<Comment, IComparable> key = w._doc.Sort.Key switch
         {
             "created" => c => c.CreatedAt,
             "modified" => c => c.ModifiedAt,
-            _ => c => Index(c.BlockId) + 1,
+            _ => c => OutlineTree.IndexOf(w._doc.Blocks, c.BlockId) + 1,
         };
-        return (_doc.Sort.Dir == "asc" ? list.OrderBy(key) : list.OrderByDescending(key)).ToList();
+        return (w._doc.Sort.Dir == "asc" ? list.OrderBy(key) : list.OrderByDescending(key)).ToList();
     }
 
     void RenderGroups(List<Comment> list, bool sessionOnly)
     {
         var groups = list.GroupBy(c => c.BlockId).ToList();
-        if (_doc.Sort.Key == "row")
-            groups = (_doc.Sort.Dir == "asc" ? groups.OrderBy(g => Index(g.Key)) : groups.OrderByDescending(g => Index(g.Key))).ToList();
-        foreach (var g in groups) CommentsList.Children.Add(Group(g.Key, g.ToList(), sessionOnly));
+        if (w._doc.Sort.Key == "row")
+            groups = (w._doc.Sort.Dir == "asc" ? groups.OrderBy(g => OutlineTree.IndexOf(w._doc.Blocks, g.Key)) : groups.OrderByDescending(g => OutlineTree.IndexOf(w._doc.Blocks, g.Key))).ToList();
+        foreach (var g in groups) w.CommentsList.Children.Add(Group(g.Key, g.ToList(), sessionOnly));
     }
 
     UIElement Group(string blockId, List<Comment> items, bool sessionOnly)
@@ -308,8 +312,8 @@ public partial class MainWindow
         if (_focusAfterRender == key)
         {
             _focusAfterRender = null;
-            if (!_smoke)
-                Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            if (!w._smoke)
+                w.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
                 {
                     tb.Focus();
                     tb.CaretIndex = tb.Text.Length;
@@ -332,37 +336,37 @@ public partial class MainWindow
 
     string? RequireName()
     {
-        var n = NameBox.Text.Trim();
-        _settings.ReviewerName = n;
+        var n = w.NameBox.Text.Trim();
+        w._settings.ReviewerName = n;
         if (n.Length > 0)
         {
-            NameBox.BorderBrush = Br("#DBE2EA");
+            w.NameBox.BorderBrush = Br("#DBE2EA");
             return n;
         }
-        NameBox.BorderBrush = Br("#EF4444");
-        if (!_smoke) NameBox.Focus();
-        Toast("Type your name first");
+        w.NameBox.BorderBrush = Br("#EF4444");
+        if (!w._smoke) w.NameBox.Focus();
+        w.Toast("Type your name first");
         return null;
     }
 
-    void PostComment()
+    public void PostComment()
     {
         var author = RequireName();
-        var text = NewComment.Text.Trim();
+        var text = w.NewComment.Text.Trim();
         if (author == null || text.Length == 0 || _addMode == null) return;
-        Mark();
+        w.Mark();
         var now = DateTimeOffset.UtcNow;
         var c = new Comment { BlockId = _addMode, Author = author, Text = text, CreatedAt = now, ModifiedAt = now };
-        _doc.Comments.Add(c);
+        w._doc.Comments.Add(c);
         _session.Add(c.Id);
         _expandedRows.Add(_addMode);
         _expandedThreads.Add(c.Id);
         _drafts.Remove("new:" + _addMode);
         SetComposer("");
-        Commit();
-        RenderRows();
+        w.Commit();
+        w.RenderRows();
         RenderReview();
-        if (!_smoke) NewComment.Focus();
+        if (!w._smoke) w.NewComment.Focus();
     }
 
     void Respond(Comment c)
@@ -373,19 +377,19 @@ public partial class MainWindow
         RenderReview();
     }
 
-    void SendReply(Comment c, string text)
+    public void SendReply(Comment c, string text)
     {
         var author = RequireName();
         if (author == null || text.Length == 0) return;
-        Mark();
+        w.Mark();
         var now = DateTimeOffset.UtcNow;
         c.Replies.Add(new Message { Author = author, Text = text, CreatedAt = now, ModifiedAt = now });
         c.ModifiedAt = now;
         _expandedThreads.Add(c.Id);
         _openBoxes.Remove("reply:" + c.Id);
         _drafts.Remove("reply:" + c.Id);
-        Commit();
-        RenderRows();
+        w.Commit();
+        w.RenderRows();
         RenderReview();
     }
 
@@ -397,7 +401,7 @@ public partial class MainWindow
         RenderReview();
     }
 
-    void SaveEdit(Message m, Comment thread, string text)
+    public void SaveEdit(Message m, Comment thread, string text)
     {
         var author = RequireName();
         if (author == null || text.Length == 0) return;
@@ -405,34 +409,34 @@ public partial class MainWindow
         _drafts.Remove("edit:" + m.Id);
         if (text != m.Text)
         {
-            Mark();
+            w.Mark();
             m.History.Add(new HistoryEntry { Author = m.Author, Text = m.Text, ModifiedAt = m.ModifiedAt });
             m.Author = author;
             m.Text = text;
             m.ModifiedAt = DateTimeOffset.UtcNow;
             thread.ModifiedAt = m.ModifiedAt;
             _expandedThreads.Add(thread.Id);
-            Commit();
+            w.Commit();
         }
         RenderReview();
     }
 
     void ToggleResolved(Comment c)
     {
-        Mark();
+        w.Mark();
         c.Resolved = !c.Resolved;
         c.ModifiedAt = DateTimeOffset.UtcNow;
-        Commit();
-        RenderRows();
+        w.Commit();
+        w.RenderRows();
         RenderReview();
     }
 
     void DeleteThread(Comment c)
     {
-        Mark();
-        _doc.Comments.Remove(c);
-        Commit();
-        RenderRows();
+        w.Mark();
+        w._doc.Comments.Remove(c);
+        w.Commit();
+        w.RenderRows();
         RenderReview();
     }
 
@@ -440,7 +444,7 @@ public partial class MainWindow
 
     Button SmallButton(string text, Action click, bool primary = false)
     {
-        var b = new Button { Content = text, Style = (Style)FindResource(primary ? "SmallPrimary" : "Small") };
+        var b = new Button { Content = text, Style = (Style)w.FindResource(primary ? "SmallPrimary" : "Small") };
         b.Click += (_, _) => click();
         return b;
     }
@@ -473,7 +477,7 @@ public partial class MainWindow
         dock.Children.Add(new TextBlock { Text = (open ? "▾  " : "▸  ") + text, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
         var b = new Button
         {
-            Template = (ControlTemplate)FindResource("Flat"), Background = System.Windows.Media.Brushes.Transparent, BorderThickness = new Thickness(0),
+            Template = (ControlTemplate)w.FindResource("Flat"), Background = System.Windows.Media.Brushes.Transparent, BorderThickness = new Thickness(0),
             Padding = new Thickness(10, 8, 10, 8), HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = dock, Focusable = false,
             Cursor = System.Windows.Input.Cursors.Hand,
         };
