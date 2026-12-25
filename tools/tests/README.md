@@ -1,5 +1,6 @@
 # Test scripts
 
+- `checks.json`: the test list, run in one go before a release (test PC checks are added with the piece).
 - `start-check.ps1 -Exe <built exe>`: opens a throwaway copy on a hidden desktop, checks the main window appears, closes it.
 - `start-check.ps1 -Exe <built exe> -SecondStart`: also one window per outline, with real processes.
 - `kill-save.ps1`: kills the real save code 120 times (drafts, backups, settings, Save as) and checks nothing is lost or

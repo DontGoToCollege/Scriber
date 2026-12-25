@@ -1,0 +1,11 @@
+{
+  "build": "& \"$env:ProgramFiles\\dotnet\\dotnet.exe\" build src/Scriber/Scriber.csproj -v q -nologo",
+  "checks": [
+    { "name": "Self-check", "where": "here", "covers": ["src/*"],
+      "run": "$p = Start-Process src/Scriber/bin/Debug/net8.0-windows/win-x64/Scriber.exe -ArgumentList '--smoke','--test' -Wait -PassThru; Get-Content src/Scriber/bin/Debug/net8.0-windows/win-x64/Scriber-Data/smoke.txt", "pass": "^PASS", "minutes": 3 },
+    { "name": "Opens a window, one per outline", "where": "here", "covers": ["src/*"],
+      "run": "& tools/tests/start-check.ps1 -Exe src/Scriber/bin/Debug/net8.0-windows/win-x64/Scriber.exe -SecondStart", "pass": "PASS" },
+    { "name": "Saving killed at every stage", "where": "here", "covers": ["*/Model.cs", "*/DocumentFiles.cs", "*/FileSafety.cs", "*/Backups.cs", "*/Settings.cs", "*/Files.cs", "*/Instances.cs", "*/Merge.cs", "*/Tab*"],
+      "run": "& tools/tests/kill-save.ps1", "pass": "^PASS" }
+  ]
+}
