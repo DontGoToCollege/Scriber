@@ -47,6 +47,8 @@ sealed partial class SelfTest
         var xaml = (string)copied.GetData(DataFormats.Xaml);
         Check(xaml.Contains("#FF000000") && !xaml.Contains(shown.ToString()) && ((string)copied.GetData(DataFormats.Rtf)).Contains(@"\red0\green0\blue0"),
               "selected text copied in dark mode carries the document's colors");
+        Check(!System.Text.RegularExpressions.Regex.IsMatch((string)copied.GetData(DataFormats.Rtf), @"\\par(?![a-z])"),
+              "and pastes without a line break after it");
 
         w.Look.SetDark(false);
         Check(Shown(w._views[w._doc.Blocks[0].Id]) == Colors.Black, "and light mode shows it black again");

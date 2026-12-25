@@ -51,3 +51,14 @@ function Wait-App([string]$Folder = 'C:\Test\a') {
     } $Folder
     Start-Sleep -Seconds 3
 }
+# Ctrl+wheel: +1 zooms in, -1 out. A notch must be 120; a delta of 1 does nothing.
+function Wheel([int]$Notches) {
+    & (Get-Module TestPC) {
+        param($n)
+        $k = Get-TestDevice Msvm_Keyboard; $m = Get-TestDevice Msvm_SyntheticMouse
+        Invoke-TestDevice $k PressKey @{ keyCode = [uint32]0x11 }
+        try { foreach ($i in 1..[math]::Abs($n)) { Start-Sleep -Milliseconds 300; Invoke-TestDevice $m SetScrollPosition @{ ScrollPositionDelta = [int](120 * [math]::Sign($n)) } } }
+        finally { Start-Sleep -Milliseconds 300; Invoke-TestDevice $k ReleaseKey @{ keyCode = [uint32]0x11 } }
+    } $Notches
+    Start-Sleep -Milliseconds 500
+}

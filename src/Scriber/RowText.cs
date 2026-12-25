@@ -149,7 +149,7 @@ static class RowText
         {
             FontFamily = doc.FontFamily, FontSize = st.Size, FontWeight = doc.FontWeight, FontStyle = doc.FontStyle, Foreground = Br(st.Color), TextAlignment = doc.TextAlignment,
         };
-        var range = new System.Windows.Documents.TextRange(copy.ContentStart, copy.ContentEnd);
+        var range = new System.Windows.Documents.TextRange(p.ContentStart, p.ContentEnd); // the whole document would paste a line break after it
         foreach (var format in new[] { DataFormats.Rtf, DataFormats.Xaml, DataFormats.XamlPackage })
         {
             if (!data.GetDataPresent(format, false)) continue;
