@@ -157,6 +157,21 @@ sealed partial class ReviewPanel(MainWindow w)
         _joins.Clear();
     }
 
+    /// <summary>For a tab to keep while another is on screen: returns what puts the half-written things back.</summary>
+    internal Action Unsent()
+    {
+        var (drafts, suggest, joins) = (_drafts.ToList(), _suggest.ToList(), _joins.ToList());
+        var (session, add, quote) = (_session.ToList(), _addMode, _quote);
+        return () =>
+        {
+            foreach (var (key, text) in drafts) _drafts[key] = text;
+            foreach (var (row, s) in suggest) _suggest[row] = s;
+            foreach (var (row, j) in joins) _joins[row] = j;
+            _session.AddRange(session);
+            (_addMode, _quote) = (add, quote);
+        };
+    }
+
     public void ToggleReview()
     {
         bool hadFocus = w.ReviewPane.IsKeyboardFocusWithin;

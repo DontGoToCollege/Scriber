@@ -37,12 +37,13 @@ public partial class MainWindow
         m.Items.Add(recent);
         m.Items.Add(Item("Save", "Ctrl+S", () => _files.SaveNow()));
         m.Items.Add(Item("Save as…", "Ctrl+Shift+S", () => _files.SaveAs()));
+        m.Items.Add(Item("Close tab", "Ctrl+W", Tabs.Close));
         m.Items.Add(_safety.RestoreMenu(Item));
         m.Items.Add(new Separator());
         m.Items.Add(Item("Merge a review copy…", null, MergeDialog));
         m.Items.Add(new Separator());
-        m.Items.Add(ExportMenu(Item));
-        m.Items.Add(Item("Print or save as PDF…", null, PrintOutline));
+        m.Items.Add(Exports.Menu(Item));
+        m.Items.Add(Item("Print or save as PDF…", null, Exports.Print));
         m.Items.Add(new Separator());
         FileType.AddMenuItems(m, Item);
         m.Items.Add(new Separator());

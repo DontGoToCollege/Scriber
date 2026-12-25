@@ -1,7 +1,7 @@
 # Scriber
 
 A notepad for outlines that other people can review. Write in indented rows, and anyone can attach comments to a row,
-reply, resolve them and see how each comment was edited. One `Scriber.exe` with no install and no internet.
+reply, suggest changes and see how each comment was edited. One `Scriber.exe` with no install and no internet.
 
 ## Download
 
@@ -14,8 +14,12 @@ single program: no installer, just run it.
   indent and outdent a row with everything under it, `Backspace` at the start of a row joins it to the one above, and
   the arrow keys move from row to row. Rows can be bullets or numbered, folded, dragged to a new place by their `⋮`
   handle (drag sideways to set the level), and selected several at a time.
-- **Format**: bold, italic, underline, font, size and text color, for the selected text or for whole rows. Rows can be
-  tinted by level (Rainbow or Neon, with adjustable strength), and row numbers can be shown.
+- **Format**: bold, italic, underline, strikethrough, highlighting, font, size and any text color, for the selected
+  text or for whole rows. Rows can be headings or checkboxes, and text can be a link (`Ctrl+K`; `Ctrl`+click opens it;
+  web and mail addresses only). Rows can be tinted by level (Rainbow or Neon, with adjustable strength), and row numbers
+  can be shown.
+- **Find your way**: several outlines in tabs, which come back at the next start; focus on one branch (`Ctrl+]`,
+  `Ctrl+[` goes back); an outline sidebar (`F9`); and a word count.
 - **View**: dark mode, zoom (`Ctrl`+mouse wheel, `Ctrl+0` for 100%) and compact spacing, remembered on your PC. Dark
   mode changes only what you see: text colors are saved, copied and printed as they are.
 - **Copy and paste rows** to and from other programs. Rows you copy (`Ctrl+C`, or `Ctrl+X` to cut) paste into Word,
@@ -28,15 +32,21 @@ single program: no installer, just run it.
 - **Review**: double-click a row (or press ▣) to comment on it. Open the Review panel with `Esc` to see every thread,
   reply, resolve or reopen, edit, and look at a comment's history. Filter by open or resolved and sort by row or date.
   Drag the panel's edge to resize it. Your name is asked once and kept on your PC, not in the outline.
-- **Find** with `Ctrl+F`.
+  Select words first to comment on just those (`Ctrl+Alt+M`). Click a comment to go to its row; `F8` goes to the next
+  open one.
+- **Suggest a change**: in the comment box, propose new text for the row or the selected words. The author accepts or
+  rejects it, and is asked first if the row changed in the meantime.
+- **Find** with `Ctrl+F`, comments included, and **replace** with `Ctrl+H`.
 - **Undo and redo** with `Ctrl+Z` and `Ctrl+Y`. The caret goes to what changed; folding is left as it is.
 
 ### Files
 
-Each outline is a `.scriber` file, like a Word document: `Ctrl+N` new, `Ctrl+O` open, `Ctrl+S` save,
+Each outline is a `.scriber` file, like a Word document: `Ctrl+N` new tab, `Ctrl+O` open, `Ctrl+S` save,
 `Ctrl+Shift+S` save as, and **File > Open recent**. Once an outline is a file, every change is saved into it by
 itself. A new outline that hasn't been saved yet is kept as a draft in `Scriber-Data\Unsaved` beside the exe, comes
-back the next time you start Scriber, and has a **Save as file** button. Opening another outline never throws away the one on screen without asking.
+back the next time you start Scriber, and has a **Save as file** button. Opening another file puts it in a new tab, and
+closing a tab never throws anything away without asking. **File > Open** also reads `.md` and `.txt` files into a new
+outline, and never writes over them.
 
 - **Autosave** runs when you pause, and every few seconds if you don't.
 - **Never overwritten silently**: if the file changed on disk since Scriber opened or saved it (cloud sync, another
@@ -46,9 +56,9 @@ back the next time you start Scriber, and has a **Save as file** button. Opening
   `Scriber-Data\Backups` beside the exe.
   **File > Restore a version** puts one back into the open outline (`Ctrl+Z` takes that back). The newest 25 are kept
   for each outline, at most 300 (200 MB) in all.
-- **One window per outline**: opening one that is already open doesn't open it a second time (Scriber tries to bring
-  its window forward). Starting Scriber again with no file does the same; open a different `.scriber` file from Windows
-  to get a second window.
+- **One window per outline**: opening one that is already open doesn't open it a second time (its tab comes up, or
+  Scriber tries to bring its window forward). Starting Scriber again with no file does the same; open a different
+  `.scriber` file from Windows to get a second window.
 - A file opened from a **temporary folder** (an email attachment, or inside a zip) opens as an unsaved outline and asks
   to be saved somewhere safe.
 - **Double-click to open** is off until you choose **File > Open .scriber files with Scriber**. It is for your Windows
@@ -56,11 +66,14 @@ back the next time you start Scriber, and has a **Save as file** button. Opening
 
 ### Sharing for review
 
-- Send the `.scriber` file. Reviewers open it in their own copy of Scriber, add comments and replies, and send it back.
-- **File > Merge a review copy** adds their new comments and replies to your outline. Edited comments keep the newer
-  version; changes to the rows themselves are not merged (reviewers comment, you write).
-- For people without Scriber: **File > Export as text** makes a plain `.txt` with the outline and its comments, and
-  **File > Print or save as PDF** prints it (pick "Microsoft Print to PDF" for a PDF).
+- Send the `.scriber` file. Reviewers open it in their own copy of Scriber (4.0 or newer: saving in 3.x drops the new
+  formatting, word comments and suggestions), add comments and suggestions, and send it back.
+- **File > Merge a review copy** adds their new comments, replies and suggestions to your outline. Edited comments keep
+  the newer version, threads you deleted stay deleted, and you are warned if the copy looks like another outline or its
+  row text differs. Changes to the rows themselves are not merged (reviewers comment and suggest, you decide).
+- For people without Scriber: **File > Export** makes a Word document, web page, Markdown or plain text copy with the
+  comments, and **File > Print or save as PDF** prints it (pick "Microsoft Print to PDF" for a PDF). Lists in the Word
+  copy are typed numbers and bullets, not Word's automatic lists.
 
 ### Shortcuts
 
@@ -86,11 +99,25 @@ Press `F1` in Scriber for this list.
 | `Ctrl+Alt+C` then `1` | Black text |
 | `Ctrl+Alt+C` then `2` | Last used text color |
 | `Ctrl+Shift+V` | Paste as plain text |
+| `Ctrl+Shift+X` / `Ctrl+Shift+H` | Strikethrough / highlight |
+| `Ctrl+K`, `Ctrl`+click | Add or edit a link, open it |
+| `Ctrl+Alt+1`, `2`, `3` / `0` | Heading / normal row |
+| `Ctrl+Enter` | Checkbox: add, tick, untick |
+| `Ctrl+T` or `Ctrl+N`, `Ctrl+W` | New tab, close the tab |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab |
+| `Ctrl+]` / `Ctrl+[` | Focus on the row's branch / go out |
+| `F9` | Outline sidebar |
+| `Ctrl+F` / `Ctrl+H` | Find / replace |
+| `F3` / `Shift+F3` | Next / previous match |
+| `Ctrl+Alt+M` | Comment on the selected words |
+| `F8` / `Shift+F8` | Next / previous open comment |
 | Double-click | Comment on the row |
 | `Delete` (on an empty row or several rows) | Remove the rows and everything under them |
 | `Backspace` (on an empty row or several rows) | Remove the rows but keep what is under them |
 | `Esc` | Close Find or drop a selection of rows, otherwise show or hide Review (anything typed in a comment box stays there) |
 | `Ctrl`+mouse wheel, `Ctrl` `+` / `-`, `Ctrl+0` | Zoom in or out, back to 100% |
+
+On keyboards with `AltGr`, use the left `Ctrl+Alt` for the `Ctrl+Alt` shortcuts, so `AltGr` can type its characters.
 
 ## Coming from version 2 (Outline Review Notepad)
 
@@ -126,7 +153,9 @@ then writes `PASS` or `FAIL` to `Scriber-Data\smoke.txt` and pictures of the win
   double-click to open.
 - `Review.cs` the review panel; `Find.cs` find; `Format.cs` text formatting; `Export.cs` text and print; `RowText.cs`,
   `RowView.cs` and `RowClipboard.cs` a row's text, look and clipboard data; `RowJoin.cs` joining rows;
-  `CaretMover.cs` arrow keys across rows; `Theme.cs` and `Styles.xaml` light and dark; `ViewOptions.cs` the View menu,
+  `CaretMover.cs` arrow keys across rows; `Tabs.cs`, `BranchFocus.cs`, `Sidebar.cs` and `WordCount.cs` finding your way;
+  `RichText.cs` and `Links.cs` links, highlights, checkboxes and headings; `ExportDocx.cs`, `ExportMarkdown.cs` (with
+  the web page) and `TextImport.cs`; `Theme.cs` and `Styles.xaml` light and dark; `ViewOptions.cs` the View menu,
   zoom and spacing; `CheatSheet.cs` the `F1` list; `UndoNote.cs` the note with Undo; `OnScreen.cs` work done only for rows in view; `Smoke*.cs` the self-check.
 - `tools\tests\start-check.ps1`: checks that a built exe opens its window. `kill-save.ps1`: kills a save halfway, over
   and over, and checks the file still opens.

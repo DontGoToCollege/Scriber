@@ -35,12 +35,16 @@ static class Anchors
         var (before, rest) = TextRun.Split(runs, at + head);
         var (gone, after) = TextRun.Split(rest, old.Length - head - tail);
         var look = gone.FirstOrDefault() ?? before.LastOrDefault() ?? after.FirstOrDefault() ?? new TextRun();
-        return TextRun.Merge([.. before, look.With(now[head..^tail]), .. after]);
+        var added = look.With(now[head..^tail]);
+        // added at a link's edge, not inside it: the link doesn't grow
+        if (gone.Count == 0 && before.LastOrDefault()?.Link != after.FirstOrDefault()?.Link) added.Link = null;
+        return TextRun.Merge([.. before, added, .. after]);
     }
 
-    /// <summary>A thread's first message as it is printed and exported: with the words it is about.</summary>
-    public static string Described(Comment c)
+    /// <summary>A message as it is printed and exported: a thread's first one with the words it is about.</summary>
+    public static string Described(Message m)
     {
+        if (m is not Comment c) return m.Text;
         if (c.Replacement == null) return c.Quote == null ? c.Text : $"On “{c.Quote}”: {c.Text}";
         var state = c.Accepted switch { true => "accepted", false => "rejected", _ => "not decided" };
         return $"Suggested change ({state}): “{c.Quote ?? c.Before}” → “{c.Replacement}”" + (c.Text.Length > 0 ? "\n" + c.Text : "");

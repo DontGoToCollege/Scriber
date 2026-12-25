@@ -43,7 +43,7 @@ sealed partial class SelfTest
         var doc = Awkward();
         var docx = Path.Combine(_dir, "export.docx");
         w.LoadDocument(doc, null, null);
-        Check(w.ExportTo(docx, WordExport.Bytes), "export to Word");
+        Check(w.Exports.ExportTo(docx, WordExport.Bytes), "export to Word");
         using (var zip = ZipFile.OpenRead(docx))
         {
             XDocument Part(string name)
@@ -64,7 +64,7 @@ sealed partial class SelfTest
               "the web page escapes all text");
 
         var md = Path.Combine(_dir, "export.md");
-        Check(w.ExportTo(md, d => Encoding.UTF8.GetBytes(TextExports.Markdown(d))), "export to Markdown");
+        Check(w.Exports.ExportTo(md, d => Encoding.UTF8.GetBytes(TextExports.Markdown(d))), "export to Markdown");
         var back = DocFile.Load(md);
         var rows = back.Blocks;
         var i = rows.FindIndex(b => b.Type == "check");
@@ -94,7 +94,7 @@ sealed partial class SelfTest
         w.Touch();
         w._files.AutoSave(true);
         w._smokeAsk = _ => MessageBoxResult.OK;
-        Check(!w._files.SaveTo(file) && !w.ExportTo(file, d => Encoding.UTF8.GetBytes(TextExports.Markdown(d))) && File.ReadAllText(file) == source,
+        Check(!w._files.SaveTo(file) && !w.Exports.ExportTo(file, d => Encoding.UTF8.GetBytes(TextExports.Markdown(d))) && File.ReadAllText(file) == source,
               "and nothing is ever saved back over it");
         w._smokeAsk = null;
         var txt = Path.Combine(_dir, "list.txt");

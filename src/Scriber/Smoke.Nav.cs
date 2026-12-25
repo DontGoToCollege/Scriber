@@ -14,6 +14,42 @@ sealed partial class SelfTest
         CheckBranch();
         CheckSidebar();
         CheckTabs();
+        CheckMeeting();
+    }
+
+    // where comments, links, tabs and exports meet
+    void CheckMeeting()
+    {
+        w.NameBox.Text = "Smoke Author";
+        Outline("see here");
+        var row = w._doc.Blocks[0];
+        var box = w._views[row.Id].Box;
+        box.Selection.Select(RowText.PointerAt(box.Document, 4), RowText.PointerAt(box.Document, 8));
+        w.Review.OpenAdd(row.Id);
+        w.Review.ToggleSuggest();
+        w.SuggestBox.Text = "there";
+        w.Tabs.New();
+        w.Tabs.Switch(0);
+        Check(w.SuggestBox.Text == "there" && w.QuoteText.Text.Contains("here"), "a half-written suggestion and its words stay with their tab");
+        w.Review.PostComment();
+        var c = w._doc.Comments.Single();
+        Check(c is { Quote: "here", Replacement: "there" }, "and posts as written");
+        Check(TextExports.Markdown(w._doc).Contains("“here” → “there”") && TextExports.WebPage(w._doc).Contains("Suggested change"),
+            "Markdown and web exports say what was suggested");
+        using (var zip = new System.IO.Compression.ZipArchive(new MemoryStream(WordExport.Bytes(w._doc))))
+        using (var xml = new StreamReader(zip.GetEntry("word/document.xml")!.Open()))
+            Check(xml.ReadToEnd().Contains("Suggested change"), "and the Word export");
+        w.FindBox.Text = "there";
+        w.Find.UpdateFind();
+        Check(w.FindCount.Text.Contains("in a comment"), "find sees a suggestion's new text");
+        w.Find.CloseFind();
+        w.FindBox.Text = "";
+        var linked = Anchors.Replace([new() { Text = "see " }, new() { Text = "here", Link = "https://example.com" }], 0, "see here", "see here now");
+        Check(linked.Count == 3 && linked[2] is { Text: " now", Link: null }, "words added after a link are not part of it");
+        w.Review._drafts.Clear();
+        while (w.Tabs.Count > 1) w.Tabs.Close(w.Tabs.Count - 1);
+        w.LoadDocument(Doc.New(), null, null);
+        if (w.Review._review) w.Review.ToggleReview();
     }
 
     // several outlines in one window: each keeps its own file, draft, undo and disk watch

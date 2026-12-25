@@ -21,7 +21,7 @@ sealed class Tabs
         public (string? Seen, string? BackedUp, bool Conflict) Disk;
         public Snapshot Committed;
         public List<Step> Undo = new(), Redo = new();
-        public Dictionary<string, string> Drafts = new(); // unsent comments, replies and edits
+        public Action? Unsent; // puts back half-written comments, suggestions, replies and edits
 
         public Tab()
         {
@@ -158,7 +158,7 @@ sealed class Tabs
         if (!w._files.AutoSave()) w._safety.KeepMine();
         var t = _tabs[_at];
         (t.Doc, t.Path, t.Draft, t.Dirty, t.Committed) = (w._doc, w._path, w._draft, w._dirty, w._committed);
-        (t.Undo, t.Redo, t.Drafts) = (w._undo.ToList(), w._redo.ToList(), new(w.Review._drafts));
+        (t.Undo, t.Redo, t.Unsent) = (w._undo.ToList(), w._redo.ToList(), w.Review.Unsent());
         (t.Active, t.Branch, t.Scroll) = (w._active, w.Branch.Root, w.OutlineScroll.VerticalOffset);
         (t.Disk, t.Failures) = (w._safety.State, w._files.Failures);
     }
@@ -189,7 +189,8 @@ sealed class Tabs
         w._selected.Add(w._active);
         w.Branch.Reset(t.Branch);
         w.Review.ResetReviewState();
-        foreach (var (key, text) in t.Drafts) w.Review._drafts[key] = text;
+        t.Unsent?.Invoke();
+        w.Find._matches.Clear(); // F3 starts from this outline's caret, not from a place in the last one
         w.RenderRows();
         w.Review.RenderReview();
         w.SyncViewControls();

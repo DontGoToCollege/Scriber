@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     internal readonly ReviewPanel Review;
     internal readonly Finder Find;
     internal readonly Formatting Format;
+    internal readonly ExportDialogs Exports;
     internal readonly WordCount Words;
     internal readonly BranchFocus Branch;
     internal readonly Sidebar Side;
@@ -86,6 +87,7 @@ public partial class MainWindow : Window
         Side = new(this);
         Tabs = new(this);
         Format = new(this);
+        Exports = new(this);
         Rich = new(this);
         ColorChoices = new(this);
         Find = new(this);

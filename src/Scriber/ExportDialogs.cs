@@ -8,11 +8,11 @@ using Microsoft.Win32;
 namespace Scriber;
 
 /// <summary>File menu: the Export list, and Print or save as PDF.</summary>
-public partial class MainWindow
+sealed class ExportDialogs(MainWindow w)
 {
     PrintOptions _print = new();
 
-    MenuItem ExportMenu(Func<string, string?, Action, MenuItem> item)
+    public MenuItem Menu(Func<string, string?, Action, MenuItem> item)
     {
         var m = new MenuItem { Header = "Export" };
         m.Items.Add(item("Word (.docx)…", null, () => ExportDialog("Word document", ".docx", WordExport.Bytes)));
@@ -24,50 +24,50 @@ public partial class MainWindow
 
     void ExportDialog(string kind, string extension, Func<Doc, byte[]> make)
     {
-        CommitTyping();
+        w.CommitTyping();
         var dlg = new SaveFileDialog
         {
             Title = "Export", Filter = $"{kind} (*{extension})|*{extension}", DefaultExt = extension, AddExtension = true,
-            FileName = DocumentFiles.SafeName(_doc.Title) + extension,
+            FileName = DocumentFiles.SafeName(w._doc.Title) + extension,
         };
-        if (_path != null) dlg.InitialDirectory = Path.GetDirectoryName(_path);
-        if (dlg.ShowDialog(this) == true) ExportTo(dlg.FileName, make);
+        if (w._path != null) dlg.InitialDirectory = Path.GetDirectoryName(w._path);
+        if (dlg.ShowDialog(w) == true) ExportTo(dlg.FileName, make);
     }
 
     internal bool ExportTo(string file, Func<Doc, byte[]> make)
     {
         // never over a file an outline was read from, or over an outline
-        if (_files.Sources.Contains(Path.GetFullPath(file)) || Path.GetExtension(file).Equals(AppInfo.FileExtension, StringComparison.OrdinalIgnoreCase))
+        if (w._files.Sources.Contains(Path.GetFullPath(file)) || Path.GetExtension(file).Equals(AppInfo.FileExtension, StringComparison.OrdinalIgnoreCase))
         {
-            Ask($"{Path.GetFileName(file)} was not written: export to a different file from the one the outline was opened from.",
+            w.Ask($"{Path.GetFileName(file)} was not written: export to a different file from the one the outline was opened from.",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
         try
         {
-            DocFile.WriteAtomic(file, make(_doc));
-            Toast("Exported " + Path.GetFileName(file));
+            DocFile.WriteAtomic(file, make(w._doc));
+            w.Toast("Exported " + Path.GetFileName(file));
             return true;
         }
         catch (Exception ex)
         {
-            Ask($"Could not export:\n\n{ex.Message}", MessageBoxButton.OK, MessageBoxImage.Warning);
+            w.Ask($"Could not export:\n\n{ex.Message}", MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
     }
 
-    void PrintOutline()
+    public void Print()
     {
-        CommitTyping();
-        if (PrintOptions.Ask(this, _print) is not { } options) return;
+        w.CommitTyping();
+        if (PrintOptions.Ask(w, _print) is not { } options) return;
         _print = options;
         var dlg = new PrintDialog();
         if (dlg.ShowDialog() != true) return;
-        var fd = Export.Print(_doc, options);
+        var fd = Export.Print(w._doc, options);
         fd.PageWidth = dlg.PrintableAreaWidth;
         fd.PageHeight = dlg.PrintableAreaHeight;
         fd.ColumnWidth = fd.PageWidth;
         fd.PagePadding = new Thickness(56);
-        dlg.PrintDocument(((IDocumentPaginatorSource)fd).DocumentPaginator, _doc.Title);
+        dlg.PrintDocument(((IDocumentPaginatorSource)fd).DocumentPaginator, w._doc.Title);
     }
 }

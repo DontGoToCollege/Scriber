@@ -68,7 +68,7 @@ public partial class MainWindow
             e.Handled = true;
             return;
         }
-        if (alt && ctrl && !shift && key == Key.M)
+        if (alt && ctrl && !shift && key == Key.M && !Keyboard.IsKeyDown(Key.RightAlt))
         {
             if (_active != null) Review.OpenAdd(_active);
             e.Handled = true;

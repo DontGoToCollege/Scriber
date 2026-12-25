@@ -114,7 +114,7 @@ static class Export
             p.Inlines.Add(new Run(m.Author) { FontWeight = FontWeights.SemiBold });
             p.Inlines.Add(new Run($"  {m.ModifiedAt.ToLocalTime():g}") { Foreground = MainWindow.Br("#64748B"), FontSize = 11 });
             p.Inlines.Add(new LineBreak());
-            p.Inlines.Add(new Run(m is Comment c ? Anchors.Described(c) : m.Text));
+            p.Inlines.Add(new Run(Anchors.Described(m)));
             return p;
         }
     }

@@ -128,7 +128,7 @@ static class WordExport
     static string Clean(string s) => string.Concat(s.EnumerateRunes().Where(r => r.Value > 0xFFFF || XmlConvert.IsXmlChar((char)r.Value)).Select(r => r.ToString()));
 
     static XElement Message(Message m, int level, string status) => Paragraph(null, level, false,
-        Run(status, color: Muted), Run(m.Author, bold: true), Run($"  {m.ModifiedAt.ToLocalTime():g}", color: Muted, size: 14), Run("\n" + m.Text));
+        Run(status, color: Muted), Run(m.Author, bold: true), Run($"  {m.ModifiedAt.ToLocalTime():g}", color: Muted, size: 14), Run("\n" + Anchors.Described(m)));
 
     static XElement Styles()
     {

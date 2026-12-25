@@ -85,7 +85,7 @@ static class TextExports
         return sb.ToString();
 
         static void Message(StringBuilder sb, Message m, string lead) => sb.Append(lead).Append(Escape(m.Author))
-            .Append($" ({m.ModifiedAt.ToLocalTime():g}): ").Append(Escape(m.Text).Replace("\n", " ")).Append('\n');
+            .Append($" ({m.ModifiedAt.ToLocalTime():g}): ").Append(Escape(Anchors.Described(m)).Replace("\n", " ")).Append('\n');
     }
 
     // ---------- web page ----------
@@ -118,6 +118,6 @@ static class TextExports
 
         void Message(Message m, string look, string status) => sb.Append("<p").Append(look).Append("><span class=\"meta\">").Append(status)
             .Append("</span><b>").Append(E(m.Author)).Append("</b> <span class=\"meta\">").Append(E($"{m.ModifiedAt.ToLocalTime():g}"))
-            .Append("</span><br>").Append(E(m.Text)).Append("</p>");
+            .Append("</span><br>").Append(E(Anchors.Described(m))).Append("</p>");
     }
 }

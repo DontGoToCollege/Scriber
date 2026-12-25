@@ -1,5 +1,32 @@
 # Changelog
 
+## 4.0.0 (2026-12-25)
+
+Tabs, suggested changes, rich text and more ways in and out.
+
+- **Tabs**: several outlines in one window. `Ctrl+T` or `Ctrl+N` opens a new tab (`Ctrl+N` used to replace the
+  outline on screen), opened and recent files get their own tab, `Ctrl+W` closes one and `Ctrl+Tab` steps through them.
+  Each keeps its own undo, and the tabs come back at the next start.
+- **Finding your way**: focus on one branch (`Ctrl+]`, back with `Ctrl+[`), an outline sidebar (`F9`), and a word
+  count of the outline and of what is selected.
+- **Suggested changes**: a reviewer proposes new text for a row or for selected words, and you accept or reject it.
+  If the row changed since, you are asked first.
+- **Comment on selected words** (`Ctrl+Alt+M`); they are marked in the row while the thread is open.
+- **Review**: click a comment to go to its row, `F8` / `Shift+F8` for the next or previous open one.
+- **Safer merging**: a warning if the copy looks like another outline or its row text differs, deleted threads stay
+  deleted, and comments follow rows that were joined.
+- **Replace** (`Ctrl+H`, one or all), every match highlighted, `F3` / `Shift+F3`, and find looks in comments too.
+- **Rich text**: links (`Ctrl+K`, `Ctrl`+click opens; web and mail only), highlighting, strikethrough, checkbox rows
+  and headings.
+- **More fonts and sizes**, any text color, and highlight colors.
+- **Export** to Word, web page, Markdown or plain text, choose what gets printed, and open `.md` and `.txt` files as
+  new outlines (the file you opened is never written over). Lists in the Word export are typed numbers and bullets,
+  not Word's automatic lists.
+- Reviewers need 4.0 too: **an outline saved by 4.0 and saved again by 3.x loses the new formatting**, the words a
+  comment is about and suggested changes.
+- On keyboards with `AltGr`, use the left `Ctrl+Alt` for `Ctrl+Alt+M` and `Ctrl+Alt+1`, `2`, `3`, `0`: `AltGr` keeps
+  typing its characters.
+
 ## 3.4.0 (2026-12-24)
 
 A new look.

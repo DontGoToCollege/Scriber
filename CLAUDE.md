@@ -17,13 +17,18 @@ Code map (`src\Scriber`, each file's `/// <summary>` says more):
   `RowJoin.cs` (Backspace/Delete at a row's edge), `CaretMover.cs` (arrows across rows), `UndoNote.cs` (the note with Undo), `OnScreen.cs` (full text boxes
   only for rows in view: loops over `_views` use `MadeBox`, since `Box` makes one), `DocumentFiles.cs` (open, save,
   drafts), `FileSafety.cs` (changed on disk, backups, restore, temporary folders).
+- 4.0: `Tabs.cs` (the window holds one document; a tab keeps its state), `BranchFocus.cs`, `Sidebar.cs`, `WordCount.cs`,
+  `RichText.cs`, `Links.cs`, `ColorChoices.cs`, `MatchMarks.cs`, `WordMarks.cs`, `Anchors.cs` (commented words and
+  suggestions; **every export names a thread with `Anchors.Described`**), `Review.*.cs`, `CommentNav.cs`,
+  `MergeDocs.cs`, `ExportDocx.cs`, `ExportMarkdown.cs` (and web page), `TextImport.cs`, `PrintOptions.cs`.
+  Per-document state added to the window or Review must also be kept per tab (`Tabs.Leave`/`Show`).
 - `MainWindow` partials: `MainWindow.xaml.cs` (shared state, start-up), `Rows.cs` (add, split, indent, delete, move),
   `Render.cs` (drawing rows), `Selection.cs`, `Mouse.cs` (click, drag, drop), `Keys.cs`, `Clip.cs` (copy, paste),
-  `Undo.cs`, `Files.cs` (putting a document on screen, restore, closing), `Merge.cs`, `Toolbar.cs` (and File menu), `ExportDialogs.cs`.
+  `Undo.cs`, `Files.cs` (putting a document on screen, restore, closing), `Merge.cs`, `Toolbar.cs` (and File menu).
 - Self-check, its own class `SelfTest`: `Smoke.cs`, plus one `Smoke.<Area>.cs` per area (Rows, Keys, Speed, Files, Ui,
   Review, Find, Text, Nav); add an area's checks there, each starting from its own document. It reaches the window
   through `w.`, so a member it checks must be `internal`.
-- Keep `MainWindow` under 2000 lines in all (about 1830 now): a new job gets a class of its own.
+- Keep `MainWindow` under 2000 lines in all (about 1995 now): a new job gets a class of its own.
 
 ## 3.0 design (native rewrite)
 

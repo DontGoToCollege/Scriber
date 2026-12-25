@@ -74,7 +74,8 @@ sealed class Finder(MainWindow w)
             // one match for each comment or reply that has it
             int n = 0;
             foreach (var m in threads[w._doc.Blocks[i].Id].SelectMany(c => c.Replies.Prepend<Message>(c)))
-                if (m.Text.Contains(q, StringComparison.OrdinalIgnoreCase)) _matches.Add(new(i, n++, true));
+                if (m.Text.Contains(q, StringComparison.OrdinalIgnoreCase) || (m as Comment)?.Replacement?.Contains(q, StringComparison.OrdinalIgnoreCase) == true)
+                    _matches.Add(new(i, n++, true));
         }
     }
 
@@ -176,7 +177,7 @@ sealed class Finder(MainWindow w)
         CollectMatches();
         _match = -1;
         w.FindCount.Text = _matches.Count == 0 ? "No matches" : $"{_matches.Count} left";
-        w.Toast(count == 0 ? "Nothing to replace in the rows" : $"Replaced {count}" + (_matches.Any(x => x.InComment) ? " (comments are left as written)" : ""));
+        w.Toast(count == 0 ? "Nothing to replace in the rows" : $"Replaced {count}" + (w.Branch.Root != null ? " in the whole outline" : "") + (_matches.Any(x => x.InComment) ? " (comments are left as written)" : ""));
         // back to the row, so Ctrl+Z undoes the replacing and not the typing in this box
         if (w._active != null) w.FocusRow(w._active, MainWindow.Caret.Keep, true);
     }
