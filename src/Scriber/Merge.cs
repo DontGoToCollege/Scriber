@@ -9,7 +9,7 @@ public partial class MainWindow
 {
     void MergeDialog()
     {
-        var dlg = new OpenFileDialog { Title = "Merge a review copy", Filter = OpenFilter };
+        var dlg = new OpenFileDialog { Title = "Merge a review copy", Filter = DocumentFiles.OpenFilter };
         if (_path != null) dlg.InitialDirectory = Path.GetDirectoryName(_path);
         if (dlg.ShowDialog(this) == true) MergeFile(dlg.FileName);
     }

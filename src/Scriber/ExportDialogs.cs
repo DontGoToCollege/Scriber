@@ -15,7 +15,7 @@ public partial class MainWindow
         var dlg = new SaveFileDialog
         {
             Title = "Export as text", Filter = "Text file (*.txt)|*.txt", DefaultExt = ".txt", AddExtension = true,
-            FileName = SafeName(_doc.Title) + ".txt",
+            FileName = DocumentFiles.SafeName(_doc.Title) + ".txt",
         };
         if (_path != null) dlg.InitialDirectory = Path.GetDirectoryName(_path);
         if (dlg.ShowDialog(this) != true) return;

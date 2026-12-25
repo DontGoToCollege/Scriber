@@ -14,11 +14,35 @@ public static class PortablePaths
 
     public static string DataDir { get; } = ResolveDataDir();
     public static string SettingsFile => Path.Combine(DataDir, "settings.json");
+    /// <summary>Dated copies of outlines from before they were changed or overwritten.</summary>
+    public static string BackupDir => Path.Combine(DataDir, "Backups");
     /// <summary>2.x kept window placement here; read once if settings.json doesn't exist yet.</summary>
     public static string WindowFile => Path.Combine(DataDir, "window.json");
     /// <summary>Autosaves of new documents that haven't been saved as a file yet.</summary>
     public static string UnsavedDir => Path.Combine(DataDir, "Unsaved");
     public static string LogFile => Path.Combine(DataDir, "app.log");
+
+    /// <summary>Where Windows and mail or zip programs unpack files they may delete at any time.</summary>
+    internal static string[] TempFolders { get; set; } = DefaultTempFolders();
+
+    static string[] DefaultTempFolders()
+    {
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return new[]
+        {
+            Path.GetTempPath(), Path.Combine(local, "Temp"),
+            Path.Combine(local, @"Microsoft\Windows\INetCache"),  // Outlook attachments
+            Path.Combine(local, @"Microsoft\Olk\Attachments"),    // the new Outlook
+            Path.Combine(local, "Packages"),                       // Store apps, such as Mail
+        };
+    }
+
+    public static bool IsTemporary(string file)
+    {
+        var full = Path.GetFullPath(file);
+        return TempFolders.Any(t => full.StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(t)) + Path.DirectorySeparatorChar,
+            StringComparison.OrdinalIgnoreCase));
+    }
 
     static string ResolveDataDir()
     {
@@ -51,7 +75,7 @@ public static class PortablePaths
         try
         {
             Directory.CreateDirectory(dir);
-            var probe = Path.Combine(dir, ".write-test");
+            var probe = Path.Combine(dir, $".write-test-{Environment.ProcessId}"); // two starts at once must not trip each other
             File.WriteAllText(probe, "ok");
             File.Delete(probe);
             return true;

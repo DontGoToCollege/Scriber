@@ -1,6 +1,8 @@
 # Proves a built Scriber opens its real window and closes again: start-check.ps1 -Exe <built exe>
 # Runs a throwaway copy (its own empty Scriber-Data) on a hidden desktop, so it can't take focus or touch yours.
-param([Parameter(Mandatory)][string]$Exe)
+# -SecondStart also checks one window per outline with real processes: a second start, a different file, the same file again.
+# The copy is only ever started in test mode; -Mode lets the command that runs this say so.
+param([Parameter(Mandatory)][string]$Exe, [ValidateSet('--test')][string]$Mode = '--test', [switch]$SecondStart)
 $ErrorActionPreference = 'Stop'
 Add-Type @'
 using System; using System.ComponentModel; using System.Runtime.InteropServices; using System.Text; using System.Threading;
@@ -18,11 +20,11 @@ public static class StartCheck {
   [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr h, uint msg, IntPtr w, IntPtr l);
   [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool CreateProcessW(string app, StringBuilder cmd, IntPtr a, IntPtr b, bool inherit, uint flags, IntPtr env, string dir, ref SI si, out PI pi);
   static IntPtr desk;
-  public static int Start(string exe) {
-    desk = CreateDesktopW("scribertest", IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero);
+  public static int Start(string exe, string mode, string args) {
+    if (desk == IntPtr.Zero) desk = CreateDesktopW("scribertest", IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero);
     if (desk == IntPtr.Zero) throw new Win32Exception();
     var si = new SI { desktop = "winsta0\\scribertest" }; si.cb = Marshal.SizeOf(si); PI pi;
-    if (!CreateProcessW(null, new StringBuilder("\"" + exe + "\" --test"), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref si, out pi)) throw new Win32Exception();
+    if (!CreateProcessW(null, new StringBuilder("\"" + exe + "\" " + mode + " " + args), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, null, ref si, out pi)) throw new Win32Exception();
     return pi.pid;
   }
   // The main window's title ("Untitled - Scriber"; an error box is just "Scriber"), or null. close: ask it to close.
@@ -46,15 +48,37 @@ public static class StartCheck {
 $Exe = (Resolve-Path $Exe).Path
 $dir = Join-Path ([IO.Path]::GetTempPath()) "scriber-start-$PID"
 $app = $null
+$others = @()
+$file = $null
 try {
     New-Item -ItemType Directory $dir | Out-Null
     Get-ChildItem (Split-Path $Exe) | Where-Object Name -ne 'Scriber-Data' | Copy-Item -Destination $dir -Recurse
-    $app = Get-Process -Id ([StartCheck]::Start((Join-Path $dir (Split-Path $Exe -Leaf))))
+    $copy = Join-Path $dir (Split-Path $Exe -Leaf)
+    $app = Get-Process -Id ([StartCheck]::Start($copy, $Mode, ''))
     $null = $app.Handle   # keeps the exit code readable
     $until = (Get-Date).AddSeconds(40)
     while (-not ($title = [StartCheck]::Window($app.Id, $false))) {
         if ($app.HasExited -or (Get-Date) -gt $until) { throw "no window appeared" }
         Start-Sleep -Milliseconds 100
+    }
+    if ($SecondStart) {
+        function Start-Copy($with) { $p = Get-Process -Id ([StartCheck]::Start($copy, $Mode, $with)); $null = $p.Handle; $script:others += $p; $p }
+        if (-not (Start-Copy '').WaitForExit(20000)) { throw "a second start opened its own window" }
+        # beside the built exe: a file under the temp folder would bring up Scriber's own warning instead
+        $name = "start-check-$PID"
+        $file = Join-Path (Split-Path $Exe) "$name.scriber"
+        Set-Content $file '{"blocks":[{}]}'
+        $two = Start-Copy "`"$file`""
+        $until = (Get-Date).AddSeconds(40)
+        while ([StartCheck]::Window($two.Id, $false) -ne "$name - Scriber") {
+            if ($two.HasExited -or (Get-Date) -gt $until) { throw "a different file did not get its own window" }
+            Start-Sleep -Milliseconds 100
+        }
+        if (-not (Start-Copy "`"$file`"").WaitForExit(20000)) { throw "the same file was opened twice" }
+        if ($app.HasExited -or $two.HasExited) { throw "a window went away" }
+        $null = [StartCheck]::Window($two.Id, $true)
+        if (-not $two.WaitForExit(20000)) { throw "the second window did not close" }
+        "PASS one window per outline"
     }
     $null = [StartCheck]::Window($app.Id, $true)
     if (-not $app.WaitForExit(20000)) { throw "the window did not close" }
@@ -64,7 +88,8 @@ try {
     "PASS opened '$title' and closed"
 }
 finally {
-    if ($app -and -not $app.HasExited) { $app.Kill(); $app.WaitForExit() }
+    foreach ($p in @($app) + $others) { if ($p -and -not $p.HasExited) { $p.Kill(); $p.WaitForExit() } }
+    if ($file) { Remove-Item $file -ErrorAction SilentlyContinue }
     [StartCheck]::Done()
     for ($i = 0; (Test-Path $dir) -and $i -lt 20; $i++) { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path $dir) { Start-Sleep -Milliseconds 250 } }
 }

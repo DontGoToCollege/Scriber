@@ -1,4 +1,6 @@
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -146,7 +148,18 @@ public static class DocFile
 
     public static string ToJson(Doc d, bool pretty = false) => JsonSerializer.Serialize(d, pretty ? Pretty : Compact);
 
-    public static Doc Load(string path) => Parse(File.ReadAllText(path));
+    public static Doc Load(string path) => Load(path, out _);
+
+    /// <summary>Also gives the stamp of exactly what was read, to notice later that the file changed.</summary>
+    public static Doc Load(string path, out string stamp)
+    {
+        var bytes = File.ReadAllBytes(path);
+        stamp = Stamp(bytes);
+        using var reader = new StreamReader(new MemoryStream(bytes), Encoding.UTF8, true);
+        return Parse(reader.ReadToEnd());
+    }
+
+    public static string Stamp(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
     /// <summary>Reads a .scriber or .notepack (JSON), or a 1.x/2.x saved page (.html with the outline in
     /// &lt;script id="state"&gt;). The HTML is only searched for that JSON, never shown.</summary>
@@ -173,12 +186,43 @@ public static class DocFile
         return Normalize(d);
     }
 
-    /// <summary>Writes beside the target first, so a failed save never leaves half a file.</summary>
-    public static void Save(Doc d, string path)
+    /// <summary>The bytes a .scriber file holds.</summary>
+    public static byte[] Bytes(Doc d) => Encoding.UTF8.GetBytes(ToJson(d, true));
+
+    /// <summary>Returns the stamp of what was written.</summary>
+    public static string Save(Doc d, string path)
+    {
+        var bytes = Bytes(d);
+        WriteAtomic(path, bytes);
+        return Stamp(bytes);
+    }
+
+    /// <summary>Writes beside the target and flushes to disk before swapping it in, so neither a failed save nor a power
+    /// cut leaves half a file.</summary>
+    public static void WriteAtomic(string path, byte[] bytes)
     {
         var tmp = path + ".saving";
-        File.WriteAllText(tmp, ToJson(d, true));
-        File.Move(tmp, path, true);
+        try
+        {
+            using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                f.Write(bytes);
+                f.Flush(true);
+            }
+            File.Move(tmp, path, true);
+        }
+        catch
+        {
+            try
+            {
+                File.Delete(tmp);
+            }
+            catch
+            {
+                // the first error is the one to report
+            }
+            throw;
+        }
     }
 
     public static Doc FromJson(string json) => Normalize(JsonSerializer.Deserialize<Doc>(json, Compact)!);

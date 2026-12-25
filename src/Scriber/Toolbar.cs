@@ -17,8 +17,8 @@ public partial class MainWindow
             mi.Click += (_, _) => click();
             return mi;
         }
-        m.Items.Add(Item("New", "Ctrl+N", NewDocument));
-        m.Items.Add(Item("Open…", "Ctrl+O", OpenDialog));
+        m.Items.Add(Item("New", "Ctrl+N", _files.NewDocument));
+        m.Items.Add(Item("Open…", "Ctrl+O", _files.OpenDialog));
         var recent = new MenuItem { Header = "Open recent" };
         foreach (var p in _settings.Recent.Where(File.Exists))
         {
@@ -28,18 +28,21 @@ public partial class MainWindow
             var label = draft ? $"Unsaved draft from {File.GetLastWriteTime(p):g}" : $"{Path.GetFileName(p)}   ({Path.GetDirectoryName(p)})";
             recent.Items.Add(Item(label, null, () =>
             {
-                if (ConfirmLeave()) OpenPath(path);
+                _files.TryOpen(path);
             }));
         }
         recent.IsEnabled = recent.Items.Count > 0;
         m.Items.Add(recent);
-        m.Items.Add(Item("Save", "Ctrl+S", () => SaveNow()));
-        m.Items.Add(Item("Save as…", "Ctrl+Shift+S", () => SaveAs()));
+        m.Items.Add(Item("Save", "Ctrl+S", () => _files.SaveNow()));
+        m.Items.Add(Item("Save as…", "Ctrl+Shift+S", () => _files.SaveAs()));
+        m.Items.Add(_safety.RestoreMenu(Item));
         m.Items.Add(new Separator());
         m.Items.Add(Item("Merge a review copy…", null, MergeDialog));
         m.Items.Add(new Separator());
         m.Items.Add(Item("Export as text…", null, ExportTextDialog));
         m.Items.Add(Item("Print or save as PDF…", null, PrintOutline));
+        m.Items.Add(new Separator());
+        FileType.AddMenuItems(m, Item);
         m.Items.Add(new Separator());
         m.Items.Add(Item("Exit", "Alt+F4", Close));
         m.IsOpen = true;
@@ -50,7 +53,7 @@ public partial class MainWindow
     void WireToolbar()
     {
         FileButton.Click += (_, _) => ShowFileMenu();
-        SaveButton.Click += (_, _) => SaveNow();
+        SaveButton.Click += (_, _) => _files.SaveNow();
         ReviewToggle.Click += (_, _) => Review.ToggleReview();
         UndoButton.Click += (_, _) => Undo();
         RedoButton.Click += (_, _) => Redo();

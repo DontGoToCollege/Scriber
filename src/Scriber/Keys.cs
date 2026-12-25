@@ -72,16 +72,16 @@ public partial class MainWindow
             {
                 case Key.N:
                     // Ctrl+Shift+N does nothing
-                    if (!shift) NewDocument();
+                    if (!shift) _files.NewDocument();
                     e.Handled = true;
                     return;
                 case Key.O:
-                    OpenDialog();
+                    _files.OpenDialog();
                     e.Handled = true;
                     return;
                 case Key.S:
-                    if (shift) SaveAs();
-                    else SaveNow();
+                    if (shift) _files.SaveAs();
+                    else _files.SaveNow();
                     e.Handled = true;
                     return;
                 case Key.F:

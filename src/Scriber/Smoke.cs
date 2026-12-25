@@ -96,10 +96,10 @@ sealed partial class SelfTest(MainWindow w)
 
             // save, reopen
             var file = Path.Combine(dir, "smoke" + AppInfo.FileExtension);
-            Check(w.SaveTo(file), "save");
+            Check(w._files.SaveTo(file), "save");
             Check(!File.ReadAllText(file).Contains("Smoke Author\",\"reviewerName"), "reviewer name not stored in the file");
             w.LoadDocument(Doc.New(), null, null);
-            Check(w.OpenPath(file) && w._path == file, "reopen");
+            Check(w._files.OpenPath(file) && w._path == file, "reopen");
             Check(w._doc.Title == "Smoke" && w._doc.Blocks.Count == 2 && w._doc.Blocks[1].Level == 1 && w._doc.Blocks[1].Type == "bullet", "rows survive saving");
             Check(w._doc.Blocks[1].Runs.Any(r => r.Color == "#FF0000") && RowFmt.Of(w._doc.Blocks[0]).Bold, "formatting survives saving");
             Check(w._doc.Comments.Count == 1 && w._doc.Comments[0].Replies.Count == 1 && w._doc.Comments[0].History.Count == 1, "comments survive saving");
@@ -127,7 +127,7 @@ sealed partial class SelfTest(MainWindow w)
             Check(old.Comments[0].ModifiedAt.Day == 2 && old.Comments[0].Replies[0].ModifiedAt.Day == 3, "2.x comment dates");
             var oldFile = Path.Combine(dir, "old.html");
             File.WriteAllText(oldFile, Fixture2x);
-            Check(w.OpenPath(oldFile) && w._path == null && w._doc.Title == "Old outline", "open a 2.x file as a new document");
+            Check(w._files.OpenPath(oldFile) && w._path == null && w._doc.Title == "Old outline", "open a 2.x file as a new document");
 
             // paste
             var plain = Html.FromPlain("Top\n\tChild\n\t\tGrand\n  - Spaced\n1. Numbered");

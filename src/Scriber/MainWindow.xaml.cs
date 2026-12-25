@@ -14,9 +14,10 @@ public partial class MainWindow : Window
     internal readonly Settings _settings = Settings.Load();
     internal Doc _doc = Doc.New();
     internal string? _path;   // the .scriber file, or null while the document has never been saved as a file
-    string? _draft;  // where an unsaved document autosaves (Scriber-Data\Unsaved)
-    bool _dirty, _warnedSaveFailure;
+    internal string? _draft;  // where an unsaved document autosaves (Scriber-Data\Unsaved)
+    internal bool _dirty;
     readonly DispatcherTimer _idle, _toastTimer, _chordTimer;
+    internal readonly DispatcherTimer _autosave;
 
     internal bool _syncing; // controls are being set from the document, not by the user
 
@@ -28,6 +29,10 @@ public partial class MainWindow : Window
     internal readonly Formatting Format;
     internal readonly Dictionary<string, RowView> _views = new();
     bool _loading;                 // filling a text box from the document
+    internal readonly Backups _backups;
+    internal readonly FileSafety _safety;
+    internal readonly DocumentFiles _files;
+    internal readonly Instances _instances;
 
     internal enum Caret { End, Start, Keep }
 
@@ -39,10 +44,15 @@ public partial class MainWindow : Window
         "#FFC000", "#FFFF00", "#70AD47", "#00B050", "#00B0F0", "#4472C4", "#002060", "#7030A0", "#A64D79",
     };
 
-    public MainWindow(bool smoke, string? file)
+    internal MainWindow(bool smoke, string? file, Instances instances)
     {
         _smoke = smoke;
+        _instances = instances;
+        _safety = new(this);
+        _files = new(this);
         Settings.ReadOnly = smoke;
+        if (smoke) PortablePaths.TempFolders = new[] { Path.Combine(PortablePaths.DataDir, "smoke-files", "temp") };
+        _backups = new(smoke ? Path.Combine(PortablePaths.DataDir, "smoke-files", "backups") : PortablePaths.BackupDir);
         InitializeComponent();
         Format = new(this);
         Find = new(this);
@@ -55,8 +65,12 @@ public partial class MainWindow : Window
         {
             _idle.Stop();
             CommitTyping();
-            AutoSave();
+            _files.AutoSave();
         };
+        // the idle timer restarts at every key press; this one saves even while typing never pauses
+        _autosave = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _autosave.Tick += (_, _) => _files.AutoSave();
+        _autosave.Start();
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.6) };
         _toastTimer.Tick += (_, _) =>
         {
@@ -69,6 +83,7 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) =>
         {
             WindowFrame.SetTitleBarColors(this);
+            _instances.SetWindow(new WindowInteropHelper(this).Handle);
             // The shortcuts lean on Alt (Alt+click, Alt+arrows). Letting go of Alt on its own would put Windows in
             // "menu mode", which swallows the next key press. Alt+Space still works.
             HwndSource.FromHwnd(new WindowInteropHelper(this).Handle).AddHook(
@@ -90,15 +105,18 @@ public partial class MainWindow : Window
         if (!smoke) Loaded += (_, _) => StartWith(file);
     }
 
-    MessageBoxResult Ask(string text, MessageBoxButton buttons, MessageBoxImage icon)
+    internal Func<string, MessageBoxResult>? _smokeAsk; // the self-check's answer to a dialog
+
+    internal MessageBoxResult Ask(string text, MessageBoxButton buttons, MessageBoxImage icon)
     {
-        if (_smoke) throw new InvalidOperationException("A dialog came up during the self-check: " + text);
+        if (_smoke)
+            return _smokeAsk?.Invoke(text) ?? throw new InvalidOperationException("A dialog came up during the self-check: " + text);
         return IsVisible ? MessageBox.Show(this, text, AppInfo.Name, buttons, icon) : MessageBox.Show(text, AppInfo.Name, buttons, icon);
     }
 
-    void UpdateTitle() => Title = $"{(_path != null ? Path.GetFileNameWithoutExtension(_path) : "Untitled")} - {AppInfo.Name}";
+    internal void UpdateTitle() => Title = $"{(_path != null ? Path.GetFileNameWithoutExtension(_path) : "Untitled")} - {AppInfo.Name}";
 
-    void SetStatus(string text, bool error)
+    internal void SetStatus(string text, bool error)
     {
         Status.Text = text;
         Status.Foreground = error ? Brushes.Firebrick : Br("#64748B");

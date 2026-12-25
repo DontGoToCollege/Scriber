@@ -1,0 +1,247 @@
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Windows;
+using Microsoft.Win32;
+
+namespace Scriber;
+
+/// <summary>The outline's file: new, open, autosave, save and unsaved drafts.</summary>
+sealed class DocumentFiles(MainWindow w)
+{
+    internal const string OpenFilter = "Outlines (*.scriber, *.notepack, *.html)|*.scriber;*.notepack;*.json;*.html;*.htm|" +
+                                       "Scriber outline (*.scriber)|*.scriber|All files (*.*)|*.*";
+
+    bool _warnedSaveFailure;
+    bool _discardDraft; // the user chose to throw the draft away
+
+    /// <summary>Another document is about to take this one's place on screen.</summary>
+    public void Replacing()
+    {
+        if (_discardDraft) DeleteDraft(); // thrown away by choice, and only now that something takes its place
+        _discardDraft = _warnedSaveFailure = false;
+    }
+
+    static bool IsEmpty(Doc d) => d.Comments.Count == 0 && d.Blocks.All(b => b.Text.Trim().Length == 0);
+
+    public void NewDocument()
+    {
+        if (ConfirmLeave()) w.LoadDocument(Doc.New(), null, null);
+    }
+
+    public void OpenDialog()
+    {
+        var dlg = new OpenFileDialog { Title = "Open outline", Filter = OpenFilter };
+        if (w._path != null) dlg.InitialDirectory = Path.GetDirectoryName(w._path);
+        if (dlg.ShowDialog(w) == true) TryOpen(dlg.FileName);
+    }
+
+    /// <summary>Opening from the File menu: a file another window has is shown there, not opened twice.</summary>
+    public void TryOpen(string file)
+    {
+        if (w._instances.ShowOther(file)) return;
+        if (w._draft != null && Path.GetFullPath(file).Equals(Path.GetFullPath(w._draft), StringComparison.OrdinalIgnoreCase)) return;
+        if (ConfirmLeave()) OpenPath(file);
+    }
+
+    /// <summary>Opens a .scriber file in place of the current one (call ConfirmLeave first). Older files (.notepack,
+    /// 1.x/2.x .html) are imported as a new unsaved document, so they are never overwritten with the new format.</summary>
+    public bool OpenPath(string file)
+    {
+        if (!w._instances.Claim(file))
+        {
+            w._instances.ShowOther(file);
+            _discardDraft = false;
+            return false;
+        }
+        Doc d;
+        string seen;
+        try
+        {
+            d = DocFile.Load(file, out seen);
+        }
+        catch (Exception ex)
+        {
+            w._instances.KeepOnly(w._path ?? w._draft);
+            _discardDraft = false;
+            if (w._smoke) throw;
+            w.Ask($"Could not open {Path.GetFileName(file)}:\n\n{ex.Message}", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+        var dir = Path.GetDirectoryName(Path.GetFullPath(file));
+        if (string.Equals(dir, Path.GetFullPath(PortablePaths.UnsavedDir), StringComparison.OrdinalIgnoreCase))
+            w.LoadDocument(d, null, file, seen);
+        else if (string.Equals(dir, Path.GetFullPath(w._backups.Dir), StringComparison.OrdinalIgnoreCase))
+        {
+            w.LoadDocument(d, null, null); // a backup is never written to
+            w.Touch();
+            w.Toast("Opened a backup as a new outline. Save it to keep it.");
+        }
+        else if (!Path.GetExtension(file).Equals(AppInfo.FileExtension, StringComparison.OrdinalIgnoreCase))
+        {
+            w.LoadDocument(d, null, null);
+            w.Touch();
+            w.Toast($"Imported {Path.GetFileName(file)}. Save it to keep it as a Scriber file.");
+        }
+        else if (PortablePaths.IsTemporary(file)) w._safety.OpenTemporary(d, Path.GetFileName(file));
+        else
+            w.LoadDocument(d, file, null, seen);
+        return true;
+    }
+
+    /// <summary>Before another document takes this one's place: nothing may be lost without asking.</summary>
+    bool ConfirmLeave()
+    {
+        _discardDraft = false;
+        w.CommitTyping();
+        AutoSave(true);
+        if (w._path == null && !IsEmpty(w._doc))
+        {
+            var r = w.Ask("Save this outline as a file first?\n\nNo throws it away.", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (r == MessageBoxResult.Cancel) return false;
+            if (r == MessageBoxResult.Yes) return SaveAs();
+            w._safety.KeepMine();
+            _discardDraft = true;
+            return true;
+        }
+        if (w._dirty)
+        {
+            if (w.Ask("The latest changes could not be saved. Close this outline anyway and lose them?",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return false;
+            w._safety.KeepMine();
+        }
+        return true;
+    }
+
+    /// <summary>Saves to the open file (or the unsaved draft) when there are changes. Says clearly when it fails.</summary>
+    public bool AutoSave(bool asked = false)
+    {
+        if (!w._dirty) return true;
+        var target = w._path;
+        try
+        {
+            if (target == null)
+            {
+                if (w._draft == null)
+                {
+                    Directory.CreateDirectory(PortablePaths.UnsavedDir);
+                    w._draft = w._safety.FreeName(PortablePaths.UnsavedDir, $"Untitled {DateTime.Now:yyyy-MM-dd HHmmss}");
+                    w._settings.AddRecent(w._draft);
+                    w._settings.LastDocument = w._draft;
+                    w._settings.Save();
+                }
+                target = w._draft;
+            }
+            if (w._safety.Changed(target)) return w._safety.Resolve(target, asked);
+            Write(target);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            if (!_warnedSaveFailure) PortablePaths.Log("save failed: " + ex); // the timer retries every few seconds
+            w.SetStatus("⚠ Not saved: " + ex.Message, true);
+            if (!_warnedSaveFailure)
+            {
+                _warnedSaveFailure = true;
+                w.Ask($"Scriber could not save {Path.GetFileName(target)}:\n\n{ex.Message}\n\nYour changes are still on screen. " +
+                    "Use File > Save as to save them somewhere else.", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            return false;
+        }
+    }
+
+    public void Write(string target)
+    {
+        w._safety.Write(target);
+        w._dirty = _warnedSaveFailure = false;
+        w.SetStatus(w._path != null ? "Saved" : "Draft (not saved as a file yet)", false);
+    }
+
+    /// <summary>The outline on screen now lives in <paramref name="file"/>, just written.</summary>
+    public void MoveTo(string file)
+    {
+        w._instances.KeepOnly(file);
+        if (w._path != null) w._path = file;
+        else w._draft = file;
+        w._settings.AddRecent(file);
+        w._settings.LastDocument = file;
+        w._settings.Save();
+        w.UpdateTitle();
+    }
+
+    public bool SaveNow()
+    {
+        w.CommitTyping();
+        if (w._path == null) return SaveAs();
+        w._dirty = true;
+        _warnedSaveFailure = false;
+        return AutoSave(true);
+    }
+
+    public bool SaveAs(string? name = null)
+    {
+        w.CommitTyping();
+        var dlg = new SaveFileDialog
+        {
+            Title = "Save outline", Filter = "Scriber outline (*.scriber)|*.scriber", DefaultExt = AppInfo.FileExtension,
+            AddExtension = true, FileName = name ?? SafeName(w._doc.Title) + AppInfo.FileExtension,
+        };
+        if (w._path != null) dlg.InitialDirectory = Path.GetDirectoryName(w._path);
+        else if (name != null) dlg.InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        return dlg.ShowDialog(w) == true && SaveTo(dlg.FileName);
+    }
+
+    public bool SaveTo(string file)
+    {
+        if (!w._instances.Claim(file))
+        {
+            w.Ask($"{Path.GetFileName(file)} is open in another Scriber window. Close it there first, or use another name.",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+        try
+        {
+            w._safety.BackUp(file); // whatever it replaces
+            w._safety.Write(file);
+        }
+        catch (Exception ex)
+        {
+            w._instances.KeepOnly(w._path ?? w._draft);
+            w.SetStatus("⚠ Not saved: " + ex.Message, true);
+            w.Ask($"Could not save {Path.GetFileName(file)}:\n\n{ex.Message}", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+        // saved onto the draft itself: there's nothing left over to delete
+        if (w._draft != null && Path.GetFullPath(w._draft).Equals(Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase)) w._draft = null;
+        DeleteDraft();
+        w._path = file;
+        w._instances.KeepOnly(file);
+        w._dirty = _warnedSaveFailure = false;
+        w._settings.AddRecent(file);
+        w._settings.LastDocument = file;
+        w._settings.Save();
+        w.UpdateTitle();
+        w.SetStatus("Saved", false);
+        return true;
+    }
+
+    void DeleteDraft()
+    {
+        if (w._draft == null) return;
+        try
+        {
+            File.Delete(w._draft);
+        }
+        catch (Exception ex)
+        {
+            PortablePaths.Log("draft not deleted: " + ex.Message);
+        }
+        w._settings.Forget(w._draft);
+        w._draft = null;
+    }
+
+    internal static string SafeName(string title)
+    {
+        var s = Regex.Replace(title ?? "", @"[\\/:*?""<>|]+", "-").Trim().Trim('.');
+        return s.Length == 0 ? "outline" : s;
+    }
+}

@@ -46,7 +46,12 @@ static class WindowFrame
             }
         }
         // set once the window exists at its saved spot; set earlier, it maximizes on the main screen
-        if (settings.Maximized) window.SourceInitialized += (_, _) => window.WindowState = WindowState.Maximized;
+        // (not for a window that opens without focus: maximizing would give it the focus)
+        if (settings.Maximized)
+            window.SourceInitialized += (_, _) =>
+            {
+                if (window.ShowActivated) window.WindowState = WindowState.Maximized;
+            };
     }
 
     public static void SavePlacement(Window window, Settings settings)

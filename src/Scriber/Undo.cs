@@ -22,7 +22,7 @@ public partial class MainWindow
     }
 
     /// <summary>Whatever changed since the last step (typing, or a change between Mark and Commit) becomes a step.</summary>
-    void CommitTyping()
+    internal void CommitTyping()
     {
         if (_inStep) return;
         var now = Core();
