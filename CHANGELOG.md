@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.3.0 (2026-12-24)
+
+Protects your files.
+
+- **No silent overwrites.** If the file changed on disk (cloud sync, another program, a copied file), Scriber asks:
+  keep yours as a copy, use the version on disk, overwrite it, or decide later.
+- **Backups**: a dated copy is kept before a file is changed or overwritten. **File > Restore a version** puts one back,
+  as a single undo step.
+- **One window per outline.** Opening one that is already open, or starting Scriber again, brings its window forward.
+- **Autosaves every few seconds while you type**, without waiting for a pause.
+- **Safer saves**: a save is flushed to disk before it replaces the file, so a crash or power cut can't leave half a file.
+- A file opened from a **temporary folder** (an email attachment, a zip) says so and asks to be saved somewhere safe.
+- Optional: **File > Open .scriber files with Scriber** lets you double-click outlines (your Windows user only; turn it
+  off from the same menu).
+
 ## 3.2.0 (2026-12-24)
 
 Faster on long outlines, and rows behave more like text.

@@ -36,6 +36,20 @@ Each outline is a `.scriber` file, like a Word document: `Ctrl+N` new, `Ctrl+O` 
 itself. A new outline that hasn't been saved yet is kept as a draft in `Scriber-Data\Unsaved` beside the exe, and comes
 back the next time you start Scriber. Opening another outline never throws away the one on screen without asking.
 
+- **Autosave** runs when you pause, and every few seconds if you don't.
+- **Never overwritten silently**: if the file changed on disk since Scriber opened or saved it (cloud sync, another
+  program, a copied file), you choose: keep yours as a copy, use the version on disk, overwrite it, or decide later.
+  Nothing is saved until you choose; `Ctrl+S` asks again.
+- **Backups**: before a file is changed or overwritten, a dated copy goes to `Scriber-Data\Backups` beside the exe.
+  **File > Restore a version** puts one back into the open outline (`Ctrl+Z` takes that back). The newest 25 are kept
+  for each outline, at most 300 (200 MB) in all.
+- **One window per outline**: opening one that is already open shows its window. Starting Scriber again with no file
+  does the same; open a different `.scriber` file from Windows to get a second window.
+- A file opened from a **temporary folder** (an email attachment, or inside a zip) opens as an unsaved outline and asks
+  to be saved somewhere safe.
+- **Double-click to open** is off until you choose **File > Open .scriber files with Scriber**. It is for your Windows
+  user only, and **File > Stop opening .scriber files with Scriber** removes it.
+
 ### Sharing for review
 
 - Send the `.scriber` file. Reviewers open it in their own copy of Scriber, add comments and replies, and send it back.
@@ -100,10 +114,14 @@ then writes `PASS` or `FAIL` to `Scriber-Data\smoke.txt` and a picture of the wi
   `Html.cs` reads old rows and pasted HTML (only reads it; nothing is shown as HTML). `History.cs`: what undo keeps.
 - `MainWindow.xaml` and its parts: `Rows.cs`, `Render.cs`, `Selection.cs`, `Mouse.cs`, `Keys.cs`, `Clip.cs`, `Undo.cs`,
   `Files.cs`, `Merge.cs`, `Toolbar.cs`, `ExportDialogs.cs` (their first lines say what each does).
+- Files: `DocumentFiles.cs` open, save and drafts; `FileSafety.cs` changes on disk, restore and temporary folders;
+  `Backups.cs` dated copies; `ConflictDialog.cs` the question; `Instances.cs` one window per outline; `FileType.cs`
+  double-click to open.
 - `Review.cs` the review panel; `Find.cs` find; `Format.cs` text formatting; `Export.cs` text and print; `RowText.cs`,
   `RowView.cs` and `RowClipboard.cs` a row's text, look and clipboard data; `RowJoin.cs` joining rows;
   `CaretMover.cs` arrow keys across rows; `UndoNote.cs` the note with Undo; `OnScreen.cs` work done only for rows in view; `Smoke*.cs` the self-check.
-- `tools\tests\start-check.ps1`: checks that a built exe opens its window.
+- `tools\tests\start-check.ps1`: checks that a built exe opens its window. `kill-save.ps1`: kills a save halfway, over
+  and over, and checks the file still opens.
 - `tools\make-icon.ps1`: redraws `src\Scriber\app.ico`.
 
 ## License

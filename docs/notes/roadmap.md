@@ -4,9 +4,8 @@ Remove a line once it has shipped; delete this file when the list is empty.
 
 ## Where it stands (2026-12-24)
 
-Step 0 is done. Step 1: lanes A, B and C are joined as 3.2.0, not released yet (review comes first). Lane D (files) is
-held for 3.3.0: its copy is still under `.claude\worktrees`, to be updated with `git merge main` and joined after 3.2.0
-ships.
+Step 0 is done and 3.2.0 (lanes A, B and C) is released. Lane D (files) is joined as 3.3.0, not released yet (review
+comes first). Next after it: step 2, the UI overhaul.
 
 ## Order
 
