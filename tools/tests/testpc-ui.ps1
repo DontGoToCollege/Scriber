@@ -86,7 +86,7 @@ function Check([bool]$Ok, [string]$What) { Write-Host "$(if ($Ok) { 'PASS' } els
 function J([string]$File) { Invoke-TestPC { param($f) Get-Content -LiteralPath $f -Raw -Encoding UTF8 } $File | Out-String | ConvertFrom-Json }
 function TextOf($Block) { ($Block.runs | ForEach-Object { $_.text }) -join '' }
 # waits until the window in front is like $Like ("Scriber: t - Scriber"); after Start-UI
-function Wait-Front([string]$Like = 'Scriber: *- Scriber', [int]$Seconds = 40) {
+function Wait-Front([string]$Like = 'Scriber: *- Scriber *', [int]$Seconds = 40) {
     $until = (Get-Date).AddSeconds($Seconds)
     while ((Front) -notlike $Like) { if ((Get-Date) -gt $until) { throw "in front is '$(Front)', not $Like" }; Start-Sleep -Milliseconds 300 }
     Start-Sleep -Milliseconds 800

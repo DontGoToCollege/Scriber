@@ -32,7 +32,7 @@ Invoke-TestPC { Copy-Item C:\Test\a\m.scriber 'C:\Test\a\clicked.scriber' }
 Start-TestApp 'explorer.exe' 'C:\Test\a'; Start-Sleep 4
 Open-Item 'clicked*'
 Shot 'doubleclick'
-Check ((Front) -like 'Scriber: clicked - Scriber') "double-click starts Scriber with that file in front: $(Front)"
+Check ((Front) -like 'Scriber: clicked - Scriber *') "double-click starts Scriber with that file in front: $(Front)"
 $tabs = Tabs
 Check ($tabs.Count -eq 3 -and $tabs -contains 't' -and $tabs -contains 'u') "with all the tabs from before, no blank one: $($tabs -join ', ')"
 Check ((Titles) -eq 1) 'one Scriber'
@@ -44,7 +44,7 @@ Check ((Front) -like 'Scriber:*' -and (Titles) -eq 1 -and (Tabs).Count -eq 3) "a
 # double-clicking another file while it runs: a new tab in the same window, which comes to the front
 K 'Alt+Tab'; Start-Sleep 2
 Open-Item 'm.scriber', 'm'
-Check ((Front) -like 'Scriber: m - Scriber' -and (Tabs).Count -eq 4 -and (Titles) -eq 1) "double-click while running opens a tab in the open window, in front: $(Front), $(Titles) process, $((Tabs) -join ', ')"
+Check ((Front) -like 'Scriber: m - Scriber *' -and (Tabs).Count -eq 4 -and (Titles) -eq 1) "double-click while running opens a tab in the open window, in front: $(Front), $(Titles) process, $((Tabs) -join ', ')"
 Check ([bool](Menu 'Stop opening .scriber files with Scriber')) 'the menu offers to stop'
 Start-Sleep 2
 Check (-not (Reg)) 'the registration is removed'

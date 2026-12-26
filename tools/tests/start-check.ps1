@@ -37,7 +37,7 @@ public static class StartCheck {
       EnumDesktopWindows(desk, (h, l) => {
         int p; GetWindowThreadProcessId(h, out p);
         var s = new StringBuilder(300); GetWindowTextW(h, s, 300);
-        if (p == pid && IsWindowVisible(h) && s.ToString().EndsWith(" - Scriber")) { found = s.ToString(); if (close) PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
+        if (p == pid && IsWindowVisible(h) && System.Text.RegularExpressions.Regex.IsMatch(s.ToString(), @" - Scriber \d[\d.]*$")) { found = s.ToString(); if (close) PostMessageW(h, 0x10, IntPtr.Zero, IntPtr.Zero); }
         return true;
       }, IntPtr.Zero);
     });
@@ -78,7 +78,7 @@ try {
         function Start-Copy($with) { $p = Get-Process -Id ([StartCheck]::Start($copy, $Mode, $with)); $null = $p.Handle; $script:others += $p; $p }
         function Wait-Title($want, $why, $p = $app) {
             $until = (Get-Date).AddSeconds(40)
-            while ([StartCheck]::Window($p.Id, $false) -ne "$want - Scriber") {
+            while ([StartCheck]::Window($p.Id, $false) -notlike "$want - Scriber *") {
                 if ($p.HasExited -or (Get-Date) -gt $until) { throw "$why (the window says '$([StartCheck]::Window($p.Id, $false))')" }
                 Start-Sleep -Milliseconds 100
             }

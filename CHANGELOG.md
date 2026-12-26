@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.1.1 (2026-12-26)
+
+- The version number shows by the name at the top left of the window ("Untitled - Scriber 4.1.1").
+
 ## 4.1.0 (2026-12-25)
 
 - **Fixed: typed text could be left out of the file.** Characters typed just before switching tabs (Ctrl+Tab), closing

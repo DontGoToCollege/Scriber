@@ -158,7 +158,7 @@ public partial class MainWindow : Window
 
     internal void UpdateTitle()
     {
-        Title = $"{(_path != null ? Path.GetFileNameWithoutExtension(_path) : "Untitled")} - {AppInfo.Name}";
+        Title = $"{(_path != null ? Path.GetFileNameWithoutExtension(_path) : "Untitled")} - {AppInfo.Name} {AppInfo.Version}";
         SaveDraftButton.Visibility = _path == null ? Visibility.Visible : Visibility.Collapsed; // the way to make it a file
         Tabs.Strip();
     }

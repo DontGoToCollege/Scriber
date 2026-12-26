@@ -43,17 +43,17 @@ foreach ($now in $Part) {
             K 'Ctrl+W'; Start-Sleep 1
             Check ((Tabs).Count -eq 2) 'Ctrl+W closes the empty one'
             K 'Ctrl+Tab'; Start-Sleep 1
-            Check ((Front) -like '*t - Scriber') "Ctrl+Tab goes round to the file: $(Front)"
+            Check ((Front) -like '*t - Scriber *') "Ctrl+Tab goes round to the file: $(Front)"
             K 'Ctrl+Shift+Tab'; Start-Sleep 1
-            Check ((Front) -like '*Untitled - Scriber') "Ctrl+Shift+Tab goes back: $(Front)"
+            Check ((Front) -like '*Untitled - Scriber *') "Ctrl+Shift+Tab goes back: $(Front)"
             $null = Tap 't' 'Button'; Start-Sleep 1
-            Check ((Front) -like '*t - Scriber') 'clicking a tab shows it'
+            Check ((Front) -like '*t - Scriber *') 'clicking a tab shows it'
             $null = Tap 'Close Untitled' 'Button'; Start-Sleep 1
             $no = Find 'No' 'Button'
             Check ([bool]$no) 'the x of a tab with an unsaved outline asks first'
             Shot 'tabs-ask'
             if ($no) { Click $no.X $no.Y }; Start-Sleep 1
-            Check ((Tabs).Count -eq 0 -and (Front) -like '*t - Scriber') 'No throws it away, one tab left'
+            Check ((Tabs).Count -eq 0 -and (Front) -like '*t - Scriber *') 'No throws it away, one tab left'
         }
         'nav' {
             K 'F9'; Start-Sleep 1
